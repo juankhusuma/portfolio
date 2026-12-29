@@ -1,127 +1,66 @@
 ---
-import { personal } from "../config";
+import "@ds/styles/index.css";
+import "@/styles/site.css";
+import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
+import geistPixel from "@fontsource/geist-pixel/files/geist-pixel-latin-400-normal.woff2?url";
+import { Footer } from "@ds/components/Footer";
+import { NavBar } from "@ds/components/NavBar";
+import { ClientRouter } from "astro:transitions";
+import menu from "@/collections/menu.json";
+import Analytics from "@/components/Analytics.astro";
+import { siteConfig, socialLinks } from "@/config/site.js";
+import Meta from "./Meta.astro";
 
 interface Props {
 	title?: string;
 	description?: string;
 	image?: string;
-	type?: string;
+	type?: "website" | "article";
+	/** The page places the navigation itself, inside its first section. */
+	ownNav?: boolean;
 }
 
-const {
-	title = `${personal.name} | ${personal.title}`,
-	description = personal.tagline,
-	image = "/jdk.jpg", // Default image
-	type = "website",
-} = Astro.props;
-
-const canonicalURL = new URL(
-	Astro.url.pathname,
-	Astro.site || personal.website,
-);
-
-const ogImage = new URL(image, Astro.url.origin).href;
+const { ownNav = false, ...meta } = Astro.props;
+const links = menu.filter((m) => m.url !== "/");
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-
-		<!-- Canonical URL -->
-		<link rel="canonical" href={canonicalURL} />
-
-		<!-- Primary Meta Tags -->
-		<title>{title}</title>
-		<meta name="title" content={title} />
-		<meta name="description" content={description} />
-		<meta name="author" content={personal.name} />
-
-		<!-- Open Graph / Facebook -->
-		<meta property="og:type" content={type} />
-		<meta property="og:url" content={Astro.url} />
-		<meta property="og:title" content={title} />
-		<meta property="og:description" content={description} />
-		<meta property="og:image" content={image} />
-
-		<!-- Twitter -->
-		<meta property="twitter:card" content="summary_large_image" />
-		<meta property="twitter:url" content={Astro.url} />
-		<meta property="twitter:title" content={title} />
-		<meta property="twitter:description" content={description} />
-		<meta property="twitter:image" content={image} />
+		<link rel="alternate" type="application/rss+xml" title={siteConfig.title} href="/rss.xml" />
+		<link rel="preload" href={geist} as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href={geistPixel} as="font" type="font/woff2" crossorigin />
+		<Meta {...meta} />
+		<ClientRouter />
+		{/* Before the first paint: the saved theme, and hidden starting points for what reveals. */}
+		<script is:inline>
+			(() => {
+				const root = document.documentElement;
+				let saved = null;
+				try { saved = localStorage.getItem("dark_mode"); } catch {}
+				root.classList.toggle("dark", saved === "true");
+				if (window.siteReady || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+				root.dataset.pending = "";
+				// Show everything anyway if the site script never arrives.
+				setTimeout(() => delete root.dataset.pending, 3000);
+			})();
+		</script>
+		<Analytics />
 	</head>
 	<body>
-		<slot />
+		<div class="site">
+			<a class="skip" href="#main">Skip to content</a>
+			{!ownNav && <NavBar name={siteConfig.wordmark} items={links} current={Astro.url.pathname} />}
+			<main id="main" tabindex="-1"><slot /></main>
+			<Footer owner={siteConfig.wordmark} social={socialLinks}>
+				Let's build something amazing together. Looking for a software engineer who can turn ideas into scalable systems?
+			</Footer>
+		</div>
+		<script>
+			import "@/scripts/site";
+		</script>
 	</body>
 </html>
-<script
-	src="https://cdn.amplitude.com/script/76eeebb949ce057dbc272314dbefbaa2.js"
-></script>
-<script>
-	window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }));
-	window.amplitude.init("76eeebb949ce057dbc272314dbefbaa2", {
-		fetchRemoteConfig: true,
-		autocapture: {
-			attribution: true,
-			fileDownloads: true,
-			formInteractions: true,
-			pageViews: true,
-			sessions: true,
-			elementInteractions: true,
-			networkTracking: true,
-			webVitals: true,
-			frustrationInteractions: true,
-		},
-	});
-</script>
-<script>
-	import { gsap } from "gsap";
-
-	document.addEventListener("DOMContentLoaded", () => {
-		// Global scroll reveal
-		const observer = new IntersectionObserver(
-			(entries) => {
-				entries.forEach((entry) => {
-					if (entry.isIntersecting) {
-						gsap.to(entry.target, {
-							opacity: 1,
-							y: 0,
-							duration: 1,
-							ease: "power3.out",
-							overwrite: true,
-						});
-						observer.unobserve(entry.target);
-					}
-				});
-			},
-			{ threshold: 0.1 },
-		);
-
-		document.querySelectorAll(".reveal-on-scroll").forEach((el) => {
-			gsap.set(el, { opacity: 0, y: 50 });
-			observer.observe(el);
-		});
-	});
-</script>
-
-<style>
-	:root {
-		--main-bg: #f8fafc;
-		--blue: #bae6ff;
-		--yellow: #b4f8c8;
-	}
-
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-		background-color: var(--main-bg);
-		font-family: "Space Grotesk", sans-serif;
-		scroll-behavior: smooth;
-	}
-</style>

@@ -1,0 +1,13 @@
+---
+import { Button } from "@ds/components/Button";
+import { LostTrail } from "@ds/components/LostTrail";
+import Layout from "@/layouts/Layout.astro";
+---
+
+<Layout title="Page Not Found | Juan">
+	<div class="lost">
+		<LostTrail client:only="react" />
+		<h1><b data-reveal="blocks">404</b><span class="sr-only"> - </span><span data-reveal="rise">Page Not Found</span></h1>
+		<Button href="/">Go Home Page</Button>
+	</div>
+</Layout>

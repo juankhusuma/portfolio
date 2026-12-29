@@ -1,0 +1,14 @@
+---
+import BlogList from "@/components/BlogList.astro";
+import { POSTS_PER_PAGE } from "@/config/site.js";
+import { getListing } from "@/scripts/posts";
+
+/** Page 1 is /blog itself. */
+export async function getStaticPaths() {
+	const { rest } = await getListing();
+	const total = Math.ceil(rest.length / POSTS_PER_PAGE);
+	return Array.from({ length: Math.max(0, total - 1) }, (_, i) => ({ params: { page: String(i + 2) } }));
+}
+---
+
+<BlogList page={Number(Astro.params.page)} />

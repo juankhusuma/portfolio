@@ -1,0 +1,27 @@
+---
+import { Pagination } from "@ds/components/Pagination";
+import { PostLead, PostRow } from "@ds/components/PostRow";
+import PageHead from "@/components/PageHead.astro";
+import { POSTS_PER_PAGE } from "@/config/site.js";
+import Layout from "@/layouts/Layout.astro";
+import { getListing, toPost } from "@/scripts/posts";
+
+interface Props { page: number }
+
+const { page } = Astro.props;
+const { lead, rest } = await getListing();
+const total = Math.ceil(rest.length / POSTS_PER_PAGE);
+const visible = rest.slice((page - 1) * POSTS_PER_PAGE, page * POSTS_PER_PAGE).map(toPost);
+const description = "Thoughts on software engineering, distributed systems, and AI.";
+---
+
+<Layout title="Blog | Juan Dharmananda Khusuma" description={description}>
+	<PageHead title="Blog Articles">{description}</PageHead>
+	<div class="wrap">
+		<h2 class="sr-only">Articles</h2>
+		{page === 1 && lead && <PostLead post={toPost(lead)} />}
+		{!lead && <p>No posts yet.</p>}
+		{visible.length > 0 && <div class={page === 1 ? "posts" : undefined}>{visible.map((post) => <PostRow post={post} />)}</div>}
+		{total > 1 && <div class="pager"><Pagination page={page} total={total} hrefFor={(n) => (n === 1 ? "/blog" : `/blog/page/${n}`)} /></div>}
+	</div>
+</Layout>

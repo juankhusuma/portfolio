@@ -1,0 +1,9 @@
+---
+/** A named part of a page: title in the narrow column, content in the wide one. */
+interface Props { title: string }
+---
+
+<section class="split section">
+	<h2 data-reveal="rise">{Astro.props.title}</h2>
+	<slot />
+</section>

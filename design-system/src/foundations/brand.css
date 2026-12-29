@@ -1,0 +1,9 @@
+.b-mark { display: grid; align-items: center; min-height: 100vh; padding: 48px; }
+.b-mark .mark { color: var(--mark); }
+.b-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px; }
+.b-colors i { display: block; height: 180px; margin-bottom: 9px; outline: 1px solid var(--line); outline-offset: -1px; }
+.b-type { display: grid; justify-items: start; gap: 48px; }
+.b-type button { padding: 0; border: 0; background: none; color: inherit; font-size: 72px; line-height: 1; }
+.b-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 36px 24px; }
+.b-icons > div { display: grid; gap: 9px; }
+code { font: 16px/1.4 var(--font-pixel); }

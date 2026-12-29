@@ -1,0 +1,83 @@
+:root {
+	/* Ink and tomato. field: hero and footer. mark: wordmark, buttons on ink, the full panel. */
+	--page: #ffffff;
+	--ink: #17171a;
+	--ink-2: #5d5d5f;
+	--line: #dfdfdf;
+	--fill: #17171a;
+	--on-fill: #ffffff;
+	--fill-hover: #ff5b3a;
+	--on-fill-hover: #17171a;
+	--focus: #17171a;
+	--field: #17171a;
+	--on-field: #ffffff;
+	--field-ink-2: #b9b9ba;
+	--field-line: #4a4a4c;
+	--field-accent: #ff5b3a;
+	--on-field-accent: #17171a;
+	--field-block-1: #2e2e31;
+	--field-block-2: #454548;
+	--field-block-3: #0f0f11;
+	--field-block-4: #09090a;
+	--mark: #ff5b3a;
+	--on-mark: #17171a;
+	--mark-ink-2: #201a1b;
+	--mark-line: #cc4c33;
+	--mark-accent: #17171a;
+	--on-mark-accent: #ffffff;
+	--mark-block-1: #f15738;
+	--mark-block-2: #f15738;
+	--mark-block-3: #ff937d;
+	--mark-block-4: #ffbdb0;
+	--trail: #ff5b3a;
+
+	--font-pixel: "Geist Pixel", ui-monospace, monospace;
+	--font-smooth: "Geist Variable", system-ui, sans-serif;
+
+	/* Fluid type steps */
+	--t-body: 18px;
+	--t-title: clamp(24px, 2.3vw, 33px);
+	--t-lead: clamp(30px, 3.9vw, 57px);
+	--t-row: clamp(27px, 3.1vw, 45px);
+	--t-display: clamp(48px, 7.2vw, 108px);
+	--ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+	--edge: clamp(18px, 3.3vw, 48px);
+	--gap: clamp(18px, 2.2vw, 32px);
+	--space: clamp(84px, 12vw, 180px);
+	color-scheme: light;
+}
+
+.dark {
+	--page: #151518;
+	--ink: #f1f1f1;
+	--ink-2: #9d9d9f;
+	--line: #343436;
+	--fill: #ff5b3a;
+	--on-fill: #17171a;
+	--fill-hover: #ffffff;
+	--on-fill-hover: #17171a;
+	--focus: #ff5b3a;
+	--field: #17171a;
+	--on-field: #ffffff;
+	--field-ink-2: #b9b9ba;
+	--field-line: #4a4a4c;
+	--field-accent: #ff5b3a;
+	--on-field-accent: #17171a;
+	--field-block-1: #2e2e31;
+	--field-block-2: #454548;
+	--field-block-3: #0f0f11;
+	--field-block-4: #09090a;
+	--mark: #ff5b3a;
+	--on-mark: #17171a;
+	--mark-ink-2: #201a1b;
+	--mark-line: #cc4c33;
+	--mark-accent: #17171a;
+	--on-mark-accent: #ffffff;
+	--mark-block-1: #f15738;
+	--mark-block-2: #f15738;
+	--mark-block-3: #ff937d;
+	--mark-block-4: #ffbdb0;
+	--trail: #753327;
+	color-scheme: dark;
+}

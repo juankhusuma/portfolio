@@ -1,0 +1,12 @@
+.cursor { position: fixed; inset: 0; z-index: 950; overflow: hidden; pointer-events: none; opacity: 0; color: var(--mark); }
+.cursor[data-on] { opacity: 1; }
+.cursor[data-tone="field"] { color: var(--on-field); }
+.cursor[data-tone="mark"] { color: var(--on-mark); }
+.cursor i { position: absolute; left: 0; top: 0; background: currentColor; will-change: transform; }
+
+[data-reveal="blocks"] { position: relative; }
+[data-reveal="blocks"][data-state="waiting"] { opacity: 0; }
+.reveal-cover { position: absolute; left: -12px; top: -12px; max-width: none; pointer-events: none; image-rendering: pixelated; }
+/* The clip opens past the edges, so focus rings are never cut. */
+[data-reveal="rise"][data-state="waiting"] { translate: 0 48px; clip-path: inset(-12px -24px 100%); }
+[data-reveal="rise"][data-state="in"] { translate: 0 0; clip-path: inset(-24px); transition: translate 1s var(--ease), clip-path 1s var(--ease); }

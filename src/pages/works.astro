@@ -1,0 +1,29 @@
+---
+import { Button } from "@ds/components/Button";
+import { SectionTitle } from "@ds/components/SectionTitle";
+import { WorkIndex, WorkPreview } from "@ds/components/WorkIndex";
+import awards from "@/collections/awards.json";
+import works from "@/collections/works.json";
+import PageHead from "@/components/PageHead.astro";
+import Layout from "@/layouts/Layout.astro";
+---
+
+<Layout title="Works | Juan">
+	<PageHead title="Works" />
+	<div class="wrap">
+		<WorkIndex works={works}><WorkPreview client:idle works={works} /></WorkIndex>
+		<section class="section">
+			<SectionTitle title="Awards & Achievements" />
+			<ul class="awards">
+				{awards.map((award) => (
+					<li data-reveal="rise">
+						<p class="awards-event">{award.event}</p>
+						<h3>{award.title}</h3>
+						<p>{award.description}</p>
+						<Button href={award.certificate} variant="text">Certificate</Button>
+					</li>
+				))}
+			</ul>
+		</section>
+	</div>
+</Layout>

@@ -1,0 +1,51 @@
+[
+	{
+		"dates": "Jan 2025 – June 2025",
+		"role": "Software Engineer Intern",
+		"company": "Universitas Indonesia Center for Legal Informatics",
+		"url": "https://lexin.cs.ui.ac.id/",
+		"highlights": [
+			"Designed and developed Lexin Chat, a legal generative-AI search web application",
+			"Cataloged and processed 60,000+ documents to build a novel retrieval dataset",
+			"Engineered a custom information-retrieval pipeline"
+		]
+	},
+	{
+		"dates": "July 2024 – Sept 2024",
+		"role": "Software Engineer Intern",
+		"company": "BangSoal",
+		"url": "https://bangsoal.co.id/",
+		"highlights": [
+			"Rebuilt tryout service from scratch, reducing client-side errors by 25%",
+			"Maintained system stability during high-traffic event with 200+ concurrent users"
+		]
+	},
+	{
+		"dates": "Jan 2024 – Mar 2024",
+		"role": "Software Engineer Intern",
+		"company": "PT IT Untuk Semua",
+		"highlights": [
+			"Built full-stack POS system processing 300+ transactions daily"
+		]
+	},
+	{
+		"dates": "July 2023 – Sept 2023",
+		"role": "Backend Engineer Intern",
+		"company": "Core Initiative Studio",
+		"url": "https://coreinitiative.id/",
+		"highlights": [
+			"Led major backend refactor achieving \"A\" grade maintainability in SonarQube",
+			"Delivered three new services with <150ms median response times"
+		]
+	},
+	{
+		"dates": "2020 – 2023",
+		"role": "Freelance Software Engineer",
+		"company": "Fiverr",
+		"url": "https://www.fiverr.com/jkhusuma",
+		"highlights": [
+			"Completed 100+ orders globally with 75 5-star reviews",
+			"Developed 20+ full-stack applications"
+		]
+	}
+]

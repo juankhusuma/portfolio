@@ -1,0 +1,56 @@
+[
+	{
+		"name": "Languages",
+		"items": [
+			"JavaScript",
+			"TypeScript",
+			"Go",
+			"Python",
+			"Rust",
+			"Java",
+			"SQL",
+			"Haskell",
+			"Dart"
+		]
+	},
+	{
+		"name": "Frameworks & Tools",
+		"items": [
+			"React",
+			"Next.js",
+			"Nest.js",
+			"Express",
+			"Flutter",
+			"SpringBoot"
+		]
+	},
+	{
+		"name": "Databases",
+		"items": [
+			"PostgreSQL",
+			"MySQL",
+			"MongoDB",
+			"Firebase",
+			"Supabase"
+		]
+	},
+	{
+		"name": "DevOps & Cloud",
+		"items": [
+			"Docker",
+			"Kubernetes",
+			"GCP",
+			"Git"
+		]
+	},
+	{
+		"name": "Other",
+		"items": [
+			"gRPC",
+			"GraphQL",
+			"Prisma",
+			"Elasticsearch",
+			"Pinecone"
+		]
+	}
+]

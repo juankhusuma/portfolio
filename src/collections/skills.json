@@ -1,0 +1,22 @@
+[
+	{
+		"title": "Backend Development",
+		"description": "Building scalable APIs, microservices, and distributed systems with Go, Node.js, and Python.",
+		"icon": "server"
+	},
+	{
+		"title": "Frontend Development",
+		"description": "Creating responsive, performant UIs with React, Next.js, and modern TypeScript.",
+		"icon": "monitor"
+	},
+	{
+		"title": "Database & DevOps",
+		"description": "PostgreSQL, MongoDB, Docker, Kubernetes, and cloud infrastructure on GCP.",
+		"icon": "database"
+	},
+	{
+		"title": "AI & ML Integration",
+		"description": "Integrating LLMs, building RAG pipelines, and custom information retrieval systems.",
+		"icon": "search"
+	}
+]

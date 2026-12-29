@@ -1,0 +1,8 @@
+---
+interface Props { title: string }
+---
+
+<div class="page-head">
+	<h1 data-reveal="blocks">{Astro.props.title}</h1>
+	{Astro.slots.has("default") && <p data-reveal="rise"><slot /></p>}
+</div>

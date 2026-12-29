@@ -1,0 +1,27 @@
+---
+// Each tracker loads only when its ID is set in .env.
+const { PUBLIC_GA4_ID: ga, PUBLIC_UMAMI_ID: umami, PUBLIC_AMPLITUDE_KEY: amplitude } = import.meta.env;
+---
+
+{ga && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${ga}`} />}
+{ga && (
+	<script is:inline define:vars={{ ga }}>
+		window.dataLayer = window.dataLayer || [];
+		function gtag() { dataLayer.push(arguments); }
+		gtag("js", new Date());
+		gtag("config", ga);
+	</script>
+)}
+{umami && <script is:inline async data-website-id={umami} src="https://cloud.umami.is/script.js" />}
+{amplitude && (
+	<script is:inline define:vars={{ amplitude }}>
+		const tag = document.createElement("script");
+		tag.async = true;
+		tag.src = `https://cdn.amplitude.com/script/${amplitude}.js`;
+		tag.onload = () => {
+			window.amplitude.add(window.sessionReplay.plugin({ sampleRate: 1 }));
+			window.amplitude.init(amplitude, { fetchRemoteConfig: true, autocapture: { attribution: true, fileDownloads: true, formInteractions: true, pageViews: true, sessions: true, elementInteractions: true, networkTracking: true, webVitals: true, frustrationInteractions: true } });
+		};
+		document.head.append(tag);
+	</script>
+)}

@@ -1,0 +1,53 @@
+---
+import { Icon } from "@ds/components/Icon";
+import { PostRow } from "@ds/components/PostRow";
+import { Res } from "@ds/components/Res";
+import { SectionTitle } from "@ds/components/SectionTitle";
+import { ResolutionImage } from "@ds/effects/ResolutionImage";
+import { render } from "astro:content";
+import Layout from "@/layouts/Layout.astro";
+import { getPosts, readingTime, toPost } from "@/scripts/posts";
+
+export async function getStaticPaths() {
+	const posts = await getPosts();
+	return posts.map((entry) => ({
+		params: { slug: entry.id },
+		props: { entry, more: posts.filter((p) => p !== entry).slice(0, 3).map(toPost) },
+	}));
+}
+
+const { entry, more } = Astro.props;
+const { title, description, publishDate, tags, img, img_alt } = entry.data;
+const { Content, headings } = await render(entry);
+const parts = headings.filter((h) => h.depth === 2);
+const date = publishDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+---
+
+<Layout title={`${title} | Juan`} description={description} image={img} type="article">
+	<div class="progress" aria-hidden="true"></div>
+	<article>
+		<header class="article-head">
+			<h1 data-reveal="blocks">{title}</h1>
+			<div class="article-meta" data-reveal="rise">
+				<p><time datetime={publishDate.toISOString()}>{date}</time>, {readingTime(entry)} min read</p>
+				<ul>{tags.map((tag) => <li>{tag}</li>)}</ul>
+			</div>
+		</header>
+		<div class="article-cover"><ResolutionImage src={img} alt={img_alt} ratio="21 / 9" eager /></div>
+		<div class="article">
+			<details class="toc" open>
+				<summary>Contents <Icon name="arrow-down" /></summary>
+				<nav aria-label="Contents">
+					<ul>{parts.map((h) => <li><a href={`#${h.slug}`}><Res>{h.text}</Res></a></li>)}</ul>
+				</nav>
+			</details>
+			<div class="reading"><Content /></div>
+		</div>
+	</article>
+	{more.length > 0 && (
+		<section class="wrap section">
+			<SectionTitle title="Blog Articles" arrow />
+			{more.map((post) => <PostRow post={post} />)}
+		</section>
+	)}
+</Layout>

@@ -1,0 +1,38 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	background: var(--page);
+	color: var(--ink);
+	font: 400 var(--t-body)/1.55 var(--font-smooth);
+	-webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--mark); color: var(--on-mark); }
+
+:where(h1, h2, h3, p, ul, ol) { margin: 0; padding: 0; font-weight: 400; }
+:where(ul, ol) { list-style: none; }
+:where(img) { display: block; max-width: 100%; height: auto; }
+:where(a) { color: inherit; text-decoration: none; }
+:where(a[href], button) { cursor: pointer; }
+:where(button:disabled) { cursor: not-allowed; }
+:where(a, button, [tabindex]):focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+
+/* Sections on a brand color restate the ink, so components inside just work. */
+.on-field {
+	--ink: var(--on-field); --ink-2: var(--field-ink-2); --line: var(--field-line); --focus: var(--field-accent);
+	--fill: var(--field-accent); --on-fill: var(--on-field-accent); --fill-hover: var(--on-field); --on-fill-hover: var(--field);
+	background: var(--field); color: var(--ink);
+}
+.on-mark { --ink: var(--on-mark); --ink-2: var(--mark-ink-2); --line: var(--mark-line); --focus: var(--mark-accent); background: var(--mark); color: var(--ink); }
+
+/* One word, two resolutions. Both faces share a grid cell, so nothing shifts.
+   The pixel copy fades by opacity, not visibility: it carries the accessible name. */
+.res { display: inline-grid; }
+.res > * { grid-area: 1 / 1; }
+.res-pixel { font-family: var(--font-pixel); letter-spacing: 0; }
+.res-smooth { font-family: var(--font-smooth); font-weight: 500; letter-spacing: -0.02em; visibility: hidden; }
+:is(a, button, .index-row):is(:hover, :focus-visible, [aria-current], [data-active]) .res-pixel { opacity: 0; }
+:is(a, button, .index-row):is(:hover, :focus-visible, [aria-current], [data-active]) .res-smooth { visibility: visible; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nowrap { white-space: nowrap; }

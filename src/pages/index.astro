@@ -1,24 +1,52 @@
 ---
-import "../styles/global.css";
-import Layout from "../layouts/Layout.astro";
+import { Button } from "@ds/components/Button";
+import { ExploreBody, ExplorePanel, type ExploreItem } from "@ds/components/Explore";
+import { HeroBlast } from "@ds/components/HeroBlast";
+import { NavBar } from "@ds/components/NavBar";
+import { PostRow } from "@ds/components/PostRow";
+import { SectionTitle } from "@ds/components/SectionTitle";
+import { WorkCard } from "@ds/components/WorkCard";
+import { ResolutionMark } from "@ds/effects/ResolutionMark";
+import menu from "@/collections/menu.json";
+import skills from "@/collections/skills.json";
+import works from "@/collections/works.json";
+import { siteConfig } from "@/config/site.js";
+import Layout from "@/layouts/Layout.astro";
+import { getPosts, toPost } from "@/scripts/posts";
 
-import Header from "../components/Header.astro";
-import Hero from "../components/Hero.astro";
-import Tools from "../components/Tools.astro";
-import Footer from "../components/Footer.astro";
-import CallToAction from "../components/CallToAction.astro";
-import Works from "../components/Works.astro";
-import { personal } from "../config";
+const posts = (await getPosts()).slice(0, 3).map(toPost);
 ---
 
-<Layout
-  title={`${personal.name} | ${personal.title}`}
-  description={personal.tagline}
->
-  <Header />
-  <Hero />
-  <Tools />
-  <Works />
-  <CallToAction />
-  <Footer />
+<Layout ownNav>
+	<section class="hero on-field" data-mark-zone>
+		<NavBar name={siteConfig.wordmark} items={menu.filter((m) => m.url !== "/")} current="/" />
+		<div class="hero-body">
+			<h1 class="hero-hi" data-reveal="rise">I build robust scalable systems</h1>
+			<div class="hero-intro">
+				<p data-reveal="rise">
+					Full-stack Software Engineer with expertise in backend systems, distributed architectures, and <span class="nowrap">AI-powered</span> applications.
+				</p>
+				<div class="hero-actions">
+					<Button href="/works">View My Work</Button>
+					<HeroBlast client:load />
+				</div>
+			</div>
+			<div class="hero-mark"><ResolutionMark text={siteConfig.wordmark} maxHeight={0.42} /></div>
+		</div>
+	</section>
+
+	<ExplorePanel client:visible>
+		<ExploreBody title="What I bring to the table as a Software Engineer" items={skills as ExploreItem[]} />
+	</ExplorePanel>
+
+	<section class="wrap section">
+		<SectionTitle title="Featured Projects" arrow />
+		<div class="works">{works.slice(0, 3).map((work) => <WorkCard work={work} />)}</div>
+		<div class="more"><Button href="/works">See All Works</Button></div>
+	</section>
+
+	<section class="wrap section">
+		<SectionTitle title="Blog Articles" arrow description="Thoughts on software engineering, distributed systems, and AI." />
+		{posts.map((post) => <PostRow post={post} />)}
+	</section>
 </Layout>

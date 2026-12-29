@@ -1,0 +1,42 @@
+[
+	{
+		"name": "Lexin Chat",
+		"description": "Legal AI search engine for Indonesian documents",
+		"tags": [
+			"Next.js",
+			"Python",
+			"RAG"
+		],
+		"image": "/assets/projects/lexin.jpg",
+		"url": "https://chat.lexin.cs.ui.ac.id/"
+	},
+	{
+		"name": "FML Transpiler",
+		"description": "Functional frontend framework compiled to vanilla JS",
+		"tags": [
+			"Haskell",
+			"TypeScript"
+		],
+		"image": "/assets/projects/fml.jpg",
+		"url": "/blog/fml"
+	},
+	{
+		"name": "EmpowerU&I",
+		"description": "Mental health platform backend",
+		"tags": [
+			"Nest.js",
+			"GraphQL",
+			"PostgreSQL"
+		],
+		"image": "/assets/projects/empoweruni.jpg",
+		"url": "https://www.empoweruni.com/"
+	},
+	{
+		"name": "Navigo",
+		"description": "AI-powered legal solution for MSMEs",
+		"tags": [
+			"1st Place GEMASTIK XVII"
+		],
+		"image": "/assets/projects/navigo.jpg"
+	}
+]
