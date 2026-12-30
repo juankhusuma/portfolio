@@ -142,7 +142,11 @@
 .deck-parts button::before { opacity: 0.25; }
 .deck-parts i { transform-origin: 0 0; scale: 0 1; }
 .deck-parts button:hover::before { opacity: 0.6; }
+.deck-name { overflow: hidden; margin-right: 12px; color: var(--ink-2); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 960px) {
 	.deck[data-on] .slide { gap: 18px; padding-top: 48px; padding-bottom: 78px; }
+	.deck-name { display: none; }
+	.deck[data-on] .deck-bar { gap: 0; }
+	.deck-parts { margin-right: 12px; }
 }

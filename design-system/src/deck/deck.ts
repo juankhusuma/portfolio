@@ -142,6 +142,17 @@ export function mountDeck(deck: HTMLElement, scroll: ReturnType<typeof createSmo
 		return Boolean(target);
 	};
 
+	/** Leaves the whole deck for its neighbour, at once: gliding there would flash through every slide on the way. */
+	const skip = (direction: number) => {
+		const decks = [...document.querySelectorAll<HTMLElement>("[data-deck]")];
+		const next = decks[decks.indexOf(deck) + direction];
+		if (direction < 0 && position() > 0.02) jump(0, true);
+		else if (next) scroll.toY(Math.round(next.getBoundingClientRect().top + scrollY), true);
+		else scroll.toY(direction > 0 ? top() + deck.offsetHeight : top() - screen * 0.7, true);
+		// The reader's focus moves along, so the same key press skips again.
+		if (next && !inside()) next.querySelector<HTMLElement>(`[data-skip="${direction}"]`)?.focus({ preventScroll: true });
+	};
+
 	const measure = () => {
 		const at = last;
 		screen = stage.clientHeight;
@@ -169,6 +180,7 @@ export function mountDeck(deck: HTMLElement, scroll: ReturnType<typeof createSmo
 	const onClick = (event: MouseEvent) => {
 		const button = (event.target as Element).closest<HTMLButtonElement>(".deck-bar button");
 		if (!button) return;
+		if (button.dataset.skip) return skip(Number(button.dataset.skip));
 		const slide = slides.find((s) => s.button === button);
 		if (slide) jump(slide.enter);
 		else if (!go(Number(button.dataset.go))) scroll.toY(button.dataset.go === "1" ? top() + deck.offsetHeight - screen * 0.3 : top() - screen * 0.7);

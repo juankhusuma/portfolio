@@ -3,7 +3,7 @@ import { Icon } from "../components/Icon";
 import { CodeLines, type CodeStep } from "./CodeLines";
 
 export interface DeckProps {
-	/** Names the deck for assistive technology. */
+	/** Names the deck in its bar and for assistive technology. */
 	title: string;
 	children: ReactNode;
 }
@@ -20,6 +20,9 @@ export function Deck({ title, children }: DeckProps) {
 				<canvas className="deck-cover" aria-hidden="true" />
 				<div className="deck-bar">
 					<nav className="deck-parts" aria-label="Slides" />
+					<span className="deck-name" aria-hidden="true">{title}</span>
+					<button type="button" className="button button-icon button-text" data-skip="-1" aria-label="Start of this part, or the part before" title="Start of this part, or the part before"><Icon name="arrow-up" /></button>
+					<button type="button" className="button button-icon button-text" data-skip="1" aria-label="Skip this part" title="Skip this part"><Icon name="arrow-down" /></button>
 					<button type="button" className="button button-icon button-text" data-go="-1" aria-label="Back"><Icon name="arrow-left" /></button>
 					<button type="button" className="button button-icon button-text" data-go="1" aria-label="Next"><Icon name="arrow-right" /></button>
 				</div>

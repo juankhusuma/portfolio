@@ -1,11 +1,11 @@
 import type { ComponentType, SVGProps } from "react";
 import {
-	ArrowDown, ArrowLeft, ArrowRight, BookOpen, Briefcase, Code, Database, Download, ExternalLink, Gamepad, Github, Globe, Home, LayoutGlyph, Mail,
+	ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Briefcase, Code, Database, Download, ExternalLink, Gamepad, Github, Globe, Home, LayoutGlyph, Mail,
 	Monitor, Moon, Pause, PenSquare, Play, Rss, Search, Server, Smartphone, Sun, ToolCase, User, X,
 } from "pixelarticons/react";
 
 export const icons = {
-	"arrow-down": ArrowDown, "arrow-left": ArrowLeft, "arrow-right": ArrowRight, "book-open": BookOpen, briefcase: Briefcase, code: Code,
+	"arrow-down": ArrowDown, "arrow-left": ArrowLeft, "arrow-right": ArrowRight, "arrow-up": ArrowUp, "book-open": BookOpen, briefcase: Briefcase, code: Code,
 	database: Database, download: Download, "external-link": ExternalLink, gamepad: Gamepad, github: Github, globe: Globe, home: Home, layout: LayoutGlyph,
 	mail: Mail, monitor: Monitor, moon: Moon, pause: Pause, pen: PenSquare, play: Play, rss: Rss,
 	search: Search, server: Server, smartphone: Smartphone, sun: Sun, tools: ToolCase, user: User, x: X,

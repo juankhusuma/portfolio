@@ -21,7 +21,12 @@ export function createSmoothScroll() {
 		toY: (top: number, immediate = false) => {
 			// Lenis follows the browser when it jumps, and may not know the page's new height yet.
 			if (lenis && !immediate) lenis.scrollTo(top);
-			else window.scrollTo({ top, behavior: "instant" });
+			else {
+				// A glide that is still running would pull the page back.
+				lenis?.stop();
+				lenis?.start();
+				window.scrollTo({ top, behavior: "instant" });
+			}
 		},
 		destroy: () => lenis?.destroy(),
 	};
