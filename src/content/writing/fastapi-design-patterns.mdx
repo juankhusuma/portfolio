@@ -1,0 +1,211 @@
+---
+title: "Refactoring a FastAPI Search Route with Design Patterns"
+description: "How one long search route became small parts that are easy to add to, using four design patterns."
+publishDate: 2025-04-22
+tags: ["FastAPI", "Python", "Design Patterns", "Refactoring"]
+img: "/assets/projects/fastapi-design-patterns.jpg"
+img_alt: "One long file divided into six small ones"
+format: deck
+---
+
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide } from "@ds/deck/Deck";
+import { FileSplit } from "@ds/deck/FileSplit";
+import { Diagram } from "@ds/diagram/Diagram";
+
+export const before = `
+@router.get("/search")
+async def search(query: str, method: str = "dense"):
+    engine = create_engine(settings.DB_URL)
+    with Session(engine) as db:
+        if method == "dense":
+            ...  # embed query, search vector index
+        elif method == "sparse":
+            ...  # full-text ts_query
+        else:
+            raise ValueError("Unsupported method")
+    return results
+`;
+
+export const files = [
+	{ file: "route", at: "1", runs: [{ from: 1, lines: [[0, 48], [0, 86]] }, { from: 19, lines: [[8, 34]] }] },
+	{ file: "database", at: "1", runs: [{ from: 3, lines: [[8, 72], [8, 58]] }] },
+	{ file: "factory", at: "2", runs: [{ from: 5, lines: [[16, 44]] }, { from: 11, lines: [[16, 48]] }, { from: 17, lines: [[16, 14], [24, 66]] }] },
+	{ file: "dense", at: "3", runs: [{ from: 6, lines: [[24, 62], [24, 70], [24, 48], [24, 66], [24, 38]] }] },
+	{ file: "sparse", at: "3", runs: [{ from: 12, lines: [[24, 56], [24, 72], [24, 64], [24, 44], [24, 52]] }] },
+];
+
+export const contract = { file: "contract", touches: "factory", lines: [[0, 60], [0, 74], [0, 46], [0, 68], [0, 40]] };
+
+export const strategy = `
+class RetrievalStrategy(ABC):
+    def __init__(self, db_session):
+        self.db_session = db_session
+
+    @abstractmethod
+    def retrieve(self, query: str): ...
+
+class DenseRetrieval(RetrievalStrategy):
+    def retrieve(self, query):
+        ...  # compare embeddings with pgvector
+
+class SparseRetrieval(RetrievalStrategy):
+    def retrieve(self, query):
+        ...  # match words with full-text search
+`;
+
+export const factory = `
+class RetrievalServiceFactory:
+    strategies = {
+        "dense": DenseRetrieval,
+        "sparse": SparseRetrieval,
+        "contract": ContractRetrieval,  # planned
+    }
+
+    def __init__(self, method: str):
+        self.method = method
+
+    def create(self, db: Session) -> RetrievalStrategy:
+        return self.strategies[self.method](db)
+`;
+
+export const engine = `
+flowchart LR
+  one(["request 1"]) --> engine[one engine]
+  two(["request 2"]) --> engine
+  three(["request 3"]) --> engine
+  engine --> db[(PostgreSQL)]
+  %% step one->engine: The engine is created once, when the app starts. A request asks it for a session.
+  %% step two->engine: The next request uses the same engine, with a session of its own.
+  %% step three->engine: So does every request after that.
+  %% step engine->db: The engine keeps its database connections open and reuses them.
+`;
+
+export const inject = `
+postgres = Postgres(settings.DB_URL)
+
+def get_retrieval_strategy(
+    method: str = "dense",
+    db: Session = Depends(postgres.get_session),
+):
+    factory = RetrievalServiceFactory(method)
+    return factory.create(db)
+
+@router.get("/search")
+def search(
+    query: str,
+    retriever: RetrievalStrategy = Depends(get_retrieval_strategy),
+):
+    return retriever.retrieve(query)
+`;
+
+export const request = `
+sequenceDiagram
+  participant client
+  participant route
+  participant factory
+  participant strategy
+  participant db as PostgreSQL
+  client->>route: GET /search
+  %% tip: The client sends a query and the method "dense".
+  route->>factory: "dense"
+  %% tip: Before the route runs, FastAPI calls its dependency, which asks the factory for a strategy.
+  factory->>strategy: create
+  %% tip: The factory looks up "dense" and creates a DenseRetrieval.
+  route->>strategy: retrieve(query)
+  %% tip: The route calls retrieve. It does not know which strategy it was given.
+  strategy->>db: SQL
+  %% tip: Only the strategy knows how to search.
+  db-->>strategy: rows
+  %% tip: The database returns the matching pages.
+  strategy-->>route: results
+  %% tip: Every strategy returns its results in the same shape.
+  route-->>client: JSON
+  %% tip: FastAPI sends them back as JSON.
+`;
+
+## Summary
+
+I was building a FastAPI app that searches Indonesian legal documents. It had two ways to search, both inside one route, and a third was planned. Every new search meant editing code that already worked.
+
+I split that route into small parts using four design patterns. This post shows what moved where, and what it cost.
+
+## Part 1: One route did everything
+
+Dense search compares the meaning of texts through embeddings. Sparse search matches the words themselves. The planned third one would search legal contracts, stored in Elasticsearch instead of PostgreSQL.
+
+<Deck title="Part 1: One route did everything">
+	<Slide id="before" title="The first version" caption="It works, and for one search method it would be fine." layout="side" tone="field">
+		<CodeSteps code={before} steps={[
+			{ lines: [3, 4], note: "It creates a database engine again for every request." },
+			{ lines: [5, 7, 9, 10], note: "It decides which search to run. Every new method adds a branch here." },
+			{ lines: [6, 8], note: "It holds the search code too, so testing one search means going through the whole route." },
+		]} />
+	</Slide>
+	<Slide id="split" title="One file, five jobs" caption="Each bar is a line of code. The lines are grouped by the job they do.">
+		<FileSplit title="A long search file is divided into route, database, factory, dense and sparse. A contract file is added later, and only the factory gains a line." source="search route" parts={files} added={contract} steps={[
+			"These lines receive the request, open the database and return the result.",
+			"These lines choose a search method.",
+			"These lines do the searching. The two methods share nothing, but sit in the same function.",
+			"After the split, each job has its own place.",
+			"Contract search is a new file and one new line in the factory. Dense and sparse search are not touched.",
+		]} />
+	</Slide>
+</Deck>
+
+## Part 2: The four patterns
+
+Each pattern takes one job out of the route. The code is shortened to the parts that matter.
+
+<Deck title="Part 2: The four patterns">
+	<Slide id="strategy" title="Strategy: one class per search" caption="All searches are used in the same way, so one can replace another." layout="side">
+		<CodeSteps code={strategy} steps={[
+			{ lines: [5, 6], note: "Every search must have a retrieve method that takes the query." },
+			{ lines: [8, 9, 10], note: "Dense search creates an embedding of the query and looks for similar ones." },
+			{ lines: [12, 13, 14], note: "Sparse search can change without any risk to dense search." },
+		]} />
+	</Slide>
+	<Slide id="factory" title="Factory: one place to choose" caption="The if and elif branches become a dictionary." layout="side">
+		<CodeSteps code={factory} steps={[
+			{ lines: [3, 4], note: "Each method name points to its class." },
+			{ lines: [11, 12], note: "create looks up the class and gives it a database session." },
+			{ lines: [5], note: "A new search is one more line." },
+		]} />
+	</Slide>
+	<Slide id="engine" title="Singleton: one shared engine" caption="A small Postgres class holds the engine, and the app creates that class once." tone="field">
+		<Diagram code={engine} title="Three requests share one engine, which connects to PostgreSQL." />
+	</Slide>
+	<Slide id="inject" title="Dependency injection: the route only asks" caption="With Depends, FastAPI prepares what the route needs and passes it in." layout="side">
+		<CodeSteps code={inject} steps={[
+			{ lines: [3, 4, 5, 6, 7, 8], note: "This function gets a session and lets the factory create the right search." },
+			{ lines: [13], note: "The route asks for a search and receives one that is ready to use." },
+			{ lines: [15], note: "One line is left of the old route. A test can pass in a fake search instead." },
+		]} />
+	</Slide>
+	<Slide id="request" title="One request, start to finish" caption="The four patterns together, for a dense search.">
+		<Diagram code={request} title="A request goes from the client to the route, the factory, the strategy and PostgreSQL, and the results come back as JSON." />
+	</Slide>
+</Deck>
+
+## Part 3: Was it worth it?
+
+The code now has more classes, and following a request means opening more files.
+
+<Deck title="Part 3: Was it worth it?">
+	<Slide id="cost" title="What each pattern costs" layout="side">
+		<Compare title="What each pattern gives and what it costs" sides={["Gives", "Costs"]} rows={[
+			{ about: "Strategy", cells: ["New searches without changing old ones", "More classes to follow"] },
+			{ about: "Factory", cells: ["One place that chooses", "Extra code that a small app does not need"] },
+			{ about: "Singleton", cells: ["One engine for all requests", "Harder to replace in tests without a wrapper"] },
+			{ about: "Dependency injection", cells: ["Parts that can be tested alone", "Long to read when dependencies need other dependencies"] },
+		]} />
+	</Slide>
+</Deck>
+
+For this project it was worth it. A third search was planned, the embeddings were going to change, and contracts needed their own filters, such as clause type and year.
+
+With one search method and no plans for a second, I would keep the simple route. The signal to split it is when adding something new means editing code that already works.
+
+## Source
+
+This is a shorter version of [an article I wrote on Medium](https://medium.com/@juan.d.khusuma/how-design-patterns-saved-my-fastapi-project-665a1160c02f).

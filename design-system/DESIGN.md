@@ -55,6 +55,7 @@ flowchart LR
 - `<CodeSteps code steps />` explains code a few lines at a time. Scroll moves through its steps like a diagram.
 - `<MathSteps tex steps />` does the same for equations in LaTeX. `\at{2}{...}` marks the terms that step 2 is about. KaTeX draws them at build time.
 - `<Chunking title store steps />` shows a document being cut into chunks, turned into vectors and stored as rows.
+- `<FileSplit title source parts added steps />` shows one long file being divided into a file per job, then a new file joining them.
 - `<Plot title shapes steps />` draws points, lines and areas on a plane. Shapes are data, so a post can calculate them; `at` says which steps they belong to.
 - `<Compare title sides rows />` puts two options next to each other, one question per row.
 - `<Tape text at />` highlights characters in step with the diagram next to it.
