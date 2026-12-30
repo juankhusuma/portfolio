@@ -53,6 +53,9 @@ flowchart LR
 - `<Diagram code title controls />` works in any post. It draws at build time and plays when it enters the screen.
 - `<Deck>` with `<Slide id title caption layout tone>` makes slides. A page may hold several decks with text between them; set `format: deck` in the post for that layout. A diagram inside a slide is moved by scroll and needs no controls.
 - `<CodeSteps code steps />` explains code a few lines at a time. Scroll moves through its steps like a diagram.
+- `<MathSteps tex steps />` does the same for equations in LaTeX. `\at{2}{...}` marks the terms that step 2 is about. KaTeX draws them at build time.
+- `<Chunking title store steps />` shows a document being cut into chunks, turned into vectors and stored as rows.
+- `<Plot title shapes steps />` draws points, lines and areas on a plane. Shapes are data, so a post can calculate them; `at` says which steps they belong to.
 - `<Compare title sides rows />` puts two options next to each other, one question per row.
 - `<Tape text at />` highlights characters in step with the diagram next to it.
 - `<Trace text steps code tree />` runs a parser or a generator in front of the reader. Each step names the text it takes, and the build stops if that text does not come next. Tomato is text being taken, ink is text only looked at. `tree` rows name the running parser first and the finished node after it; `mode="write"` lets the text appear instead.

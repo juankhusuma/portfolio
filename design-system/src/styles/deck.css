@@ -19,6 +19,15 @@
 .code-lines span { display: block; padding-right: 9px; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-lines [data-state="active"] { background: var(--ink); color: var(--paper); }
 
+.math { display: grid; gap: clamp(24px, 4vh, 48px); font-size: clamp(18px, 1.9vw, 30px); }
+/* An equation cannot wrap, so on a phone it is sized to fit. */
+@media (max-width: 960px) { .math { font-size: min(3.2vw, 24px); } }
+.math .katex-display { margin: 0; text-align: left; }
+.math .katex-display > .katex { text-align: left; }
+/* A box of its own, so the ink covers a whole fraction. The outline adds room without moving the equation. */
+.math [data-beat] { display: inline-block; }
+.math [data-state="active"] { background: var(--ink); color: var(--paper); outline: 0.12em solid var(--ink); }
+
 /* A trace: tomato is text a parser takes, ink is text it only looks at, grey is still unread. */
 .trace { display: flex; flex-direction: column; gap: 24px; --trace-indent: clamp(21px, 2.4vw, 36px); }
 .code .trace-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -49,6 +58,39 @@
 	.compare tbody th { grid-column: 1 / -1; font-size: 15px; }
 }
 
+/* A page, its pieces and their numbers. A piece, its vector and its database row share one line of the grid. */
+.chunking { --bar: clamp(6px, 1vh, 9px); --soft: color-mix(in srgb, var(--ink) 24%, var(--paper)); display: grid; grid-template: auto repeat(3, 1fr) / minmax(0, 4fr) minmax(0, 3fr) minmax(0, 5fr); gap: clamp(12px, 2vh, 21px) clamp(18px, 5vw, 84px); max-width: 1200px; }
+.chunking > b { font: 400 clamp(17px, 1.5vw, 24px)/1.2 var(--font-pixel); }
+.chunking i { display: block; height: var(--bar); background: var(--ink); }
+.chunking i[data-state="active"] { background: var(--mark); }
+.chunking-page { grid-area: 2 / 1 / 5; display: grid; grid-template: repeat(16, 1fr) / 1fr 6px 6px; align-items: center; column-gap: 6px; padding: clamp(12px, 2.4vh, 24px) clamp(9px, 1.4vw, 21px); border: 3px solid var(--ink); }
+.chunking-page i { grid-column: 1; }
+/* Brackets take turns in two columns, so the line two chunks share is seen in both. */
+.chunking-page u { grid-column: 2; align-self: stretch; background: var(--ink); }
+.chunking-page u:nth-of-type(even) { grid-column: 3; }
+.chunking-page u[data-state="active"] { background: var(--mark); }
+.chunking-text { z-index: 1; grid-column: 2; display: grid; align-content: space-evenly; gap: 6px; padding: 12px; background: color-mix(in srgb, var(--ink) 13%, var(--paper)); }
+.chunking-vector { z-index: 1; grid-column: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6em, 1fr)); align-content: center; gap: 6px 12px; font: clamp(14px, 1.35vw, 21px)/1.2 var(--font-pixel); }
+.chunking-store { grid-area: 2 / 2 / 5 / 4; position: relative; margin: -9px; border: 3px solid var(--ink); }
+.chunking-store span { position: absolute; right: -3px; bottom: 100%; padding: 6px 12px; background: var(--ink); color: var(--paper); font: clamp(15px, 1.3vw, 20px)/1.2 var(--font-pixel); }
+@media (max-width: 960px) {
+	.chunking { column-gap: 18px; padding-bottom: 24px; }
+	.chunking-store span { top: 100%; bottom: auto; }
+	.chunking-vector span:nth-child(n + 6):not(:last-child) { display: none; }
+}
+
+/* A plot: grey is the ground, tomato is this step, ink is what earlier steps left. */
+.plot { --plot-soft: color-mix(in srgb, var(--ink) 24%, var(--paper)); --plot-tone: var(--ink); }
+.plot svg { display: block; width: 100%; max-height: 640px; }
+.plot [data-state="active"], .plot [data-state="looked"] { --plot-tone: var(--mark); }
+.plot-point { fill: var(--plot-tone); }
+.plot-line { fill: none; stroke: var(--plot-tone); stroke-width: 3; }
+.plot-area { fill: var(--plot-tone); }
+.plot-text { fill: var(--ink); font: 21px/1 var(--font-pixel); }
+.plot-point.plot-soft { fill: var(--plot-soft); }
+.plot-line.plot-soft { stroke: var(--plot-soft); stroke-width: 2; }
+.plot-area.plot-soft { fill: color-mix(in srgb, var(--ink) 9%, var(--paper)); }
+
 .deck-cover, .deck-bar { display: none; }
 
 @media (min-width: 961px) {
@@ -75,6 +117,16 @@
 .deck[data-on] .trace-tree li { display: grid; place-items: start; }
 .deck[data-on] .trace-tree span { grid-area: 1 / 1; }
 .deck[data-on] .trace-tree li:has(> :first-child[data-state="waiting"]), .deck[data-on] .trace-node[data-state="waiting"], .deck[data-on] .trace-parser:has(+ :is([data-state="active"], [data-state="passed"])) { visibility: hidden; }
+.deck[data-on] .chunking-page i[data-state="waiting"] { background: var(--soft); }
+.deck[data-on] .chunking :not(i)[data-state="waiting"] { visibility: hidden; }
+/* Pieces leave the page, and numbers leave the pieces. */
+.deck[data-on] :is(.chunking-text, .chunking-vector) { transition: translate 0.45s var(--ease); }
+.deck[data-on] :is(.chunking-text, .chunking-vector)[data-state="waiting"] { translate: -60% 0; transition: none; }
+.deck[data-on] .chunking-text[data-state="active"] i { background: var(--mark); }
+.deck[data-on] .chunking-store[data-state="active"] { border-color: var(--mark); }
+.deck[data-on] .chunking-store[data-state="active"] span { background: var(--mark); color: var(--on-mark); }
+.deck[data-on] .plot svg { flex: 1 1 0; min-height: 0; }
+.deck[data-on] .plot [data-state="waiting"] { visibility: hidden; }
 /* Notes share one cell, so the code never moves when the next one shows. */
 .deck[data-on] .code-notes { display: grid; margin: 0; }
 .deck[data-on] .code-notes li { grid-area: 1 / 1; justify-self: start; align-self: start; max-width: 34em; padding: 12px 15px; border: 0; background: var(--dg-packet, var(--mark)); color: var(--on-mark); font-size: 17px; line-height: 1.4; visibility: hidden; }

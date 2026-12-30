@@ -1,0 +1,420 @@
+---
+title: "Lexin Chat: Designing Search for Indonesian Law"
+description: "A report on Lexin Chat, a question answering system for Indonesian law: its architecture, five versions of its search, and the decisions between them."
+publishDate: 2026-12-30
+tags: ["System Design", "RAG", "Information Retrieval", "Case Study"]
+img: "/assets/projects/lexin.jpg"
+img_alt: "Bronze statue of Lady Justice holding a pair of scales"
+format: deck
+---
+
+import { Chunking } from "@ds/deck/Chunking";
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide } from "@ds/deck/Deck";
+import { MathSteps } from "@ds/deck/MathSteps";
+import { Plot } from "@ds/deck/Plot";
+import { Trace } from "@ds/deck/Trace";
+import { Diagram } from "@ds/diagram/Diagram";
+import { collection, compared, cosine, cosines, curve, hnsw, index, lsh, lshSize, naive, saturated, scores } from "@/demos/search";
+
+export const request = `
+sequenceDiagram
+  participant web as Aphrodite<br/>web app
+  participant api as Chronos<br/>API
+  participant queue as RabbitMQ<br/>queue
+  participant worker as Hermes<br/>worker
+  participant db as Supabase<br/>database
+  web->>api: POST /api/v1/chat
+  %% tip: The web app sends the question to the API.
+  api->>queue: publish question
+  %% tip: The API does not answer it. It puts the question in a queue and is free for the next request.
+  worker->>queue: take question
+  %% tip: A worker takes the question when it is ready, then searches and writes the answer.
+  worker->>db: first part
+  %% tip: The worker saves the answer in parts while it is being written.
+  db-->>web: first part
+  %% tip: The web app is subscribed to the database, so the part appears right away.
+  worker->>db: next part
+  %% tip: This repeats until the answer is complete.
+  db-->>web: next part
+  %% tip: The reader can start reading before the answer is finished.
+`;
+
+export const workers = `
+flowchart LR
+  api[Chronos] --> queue[RabbitMQ]
+  queue --> one["Hermes 1"]
+  queue --> two["Hermes 2"]
+  queue --> three["Hermes 3"]
+  one --> db[(Supabase)]
+  two --> db
+  three --> db
+  %% step api->queue: When many people ask at once, the questions wait in the queue.
+  %% step queue->one: Each worker takes one question at a time from the same queue.
+  %% step queue->two: A second worker can be started without changing the API or the web app.
+  %% step queue->three: The same goes for a third. Only the slow part of the system is scaled.
+  %% step three->db: All workers write to the same database, so the web app does not need to know which one answered.
+`;
+
+export const rag = `
+flowchart LR
+  question(["question"]) --> search[search]
+  %% tip: The question is first used to search the legal documents.
+  search --> passages["passages"]
+  %% tip: The search returns the passages that seem most relevant.
+  passages --> model["language model"]
+  %% tip: The model receives the question together with those passages.
+  model --> answer(["answer"])
+  %% tip: It writes an answer based on them and can point to the source.
+`;
+
+export const meaning = `
+flowchart LR
+  asked(["mengambil sapi<br/>orang lain"]) --> model[embedding<br/>model]
+  law(["pencurian ternak"]) --> model
+  model --> close["nearby vectors"]
+  %% step asked->model: A question about taking someone else's cow is turned into a list of numbers, called a vector.
+  %% step law->model: The law speaks of theft of livestock. That text gets a vector as well.
+  %% step model->close: The two phrases share no words, but their meaning is related, so their vectors should be close.
+`;
+
+export const bm25 = [
+	String.raw`\text{score} = \sum_{w} \at{1}{\text{idf}(w)} \cdot \frac{\at{2}{\text{count}}}{\at{2}{\text{count}} + \at{2}{k_1}\left(1 - \at{3}{b} + \at{3}{b} \cdot \at{3}{\dfrac{\text{length}}{\text{average}}}\right)}`,
+	String.raw`\at{1}{\text{idf}(w)} = \ln\!\left(1 + \frac{\at{1}{N} - \at{1}{n} + 0.5}{\at{1}{n} + 0.5}\right)`,
+];
+
+export const article = `
+Pasal 363 KUHP
+1. pencurian ternak
+2. pencurian pada waktu ada kebakaran
+3. di waktu malam dalam sebuah rumah
+4. oleh dua orang atau lebih
+5. dengan merusak
+`;
+
+export const fullDocument = `
+flowchart LR
+  question(["question"]) --> check{checker}
+  check -->|general| answer(["answer"])
+  check -->|needs law| find["find chunks"]
+  find --> load["load full<br/>documents"]
+  load --> model["language<br/>model"]
+  model --> answer
+  %% step question->check: A first model call decides whether the answer depends on the text of a specific law.
+  %% step check->answer: "What does pacta sunt servanda mean?" does not. The model learned this common principle in training, so it explains it from memory: agreements must be kept.
+  %% step check->find: "Which kinds of aggravated theft does Article 363 list?" does. The exact wording matters, and a model can misremember it, so the text is looked up.
+  %% step find->load: The chunks are only used to find out which documents matter. Those are then loaded in full.
+  %% step load->model: The model sees every article of the document, so no clause is missing.
+  %% step model->answer: The answer is more complete, but it uses many more tokens.
+`;
+
+export const corrupted = `
+flowchart LR
+  pdf["PDF file"] --> broken["pencur...n tern..k"]
+  %% tip: Some files give broken text when it is extracted.
+  broken --> wrong["vector"]
+  %% tip: The vector is made from the broken text, so it does not represent the law.
+  query(["pencurian ternak"]) --> right["vector"]
+  %% tip: The question is spelled correctly and gets a correct vector.
+  wrong --> score{similarity}
+  %% tip: The two are compared.
+  right --> score
+  %% tip: The similarity is low, so the right document is not found.
+`;
+
+export const toolCalling = `
+sequenceDiagram
+  participant model as language<br/>model
+  participant tool as search_legal_<br/>document
+  participant es as Elastic-<br/>search
+  model->>tool: query it wrote
+  %% tip: The model gets one tool and writes the Elasticsearch query itself.
+  tool->>es: send query
+  %% tip: The query is sent as it is.
+  es--xtool: syntax error
+  %% tip: Often the query was malformed, and the request failed.
+  model->>tool: another query
+  %% tip: Other queries were valid.
+  tool->>es: send query
+  %% tip: Elasticsearch could run them.
+  es-->>tool: 0 documents
+  %% tip: Many still found nothing, even for simple questions.
+`;
+
+export const template = `
+{
+  "query": {
+    "nested": {
+      "path": "files",
+      "query": {
+        "match": {
+          "files.content": "kewenangan notaris"
+        }
+      }
+    }
+  },
+  "size": 3
+}
+`;
+
+export const pipeline = `
+flowchart LR
+  question(["question"]) --> evaluator{evaluator}
+  evaluator -->|search| classifier{classifier}
+  classifier -->|known law| vectors[("vector<br/>stores")]
+  classifier -->|broad| search["search<br/>agent"]
+  search --> es[("Elastic-<br/>search")]
+  vectors --> writer["answer<br/>generator"]
+  es --> writer
+  writer --> chat[chatbot]
+  %% step question->evaluator: The first question is about Pasal 363 KUHP.
+  %% step evaluator->classifier: The evaluator decides that it needs a search. If the conversation already held the answer, the search would be skipped.
+  %% step classifier->vectors: The question names a law that has its own vector store, so the classifier sends it there.
+  %% step vectors->writer: The answer generator receives the passages, writes a structured answer and marks its sources.
+  %% step writer->chat: The chatbot agent puts it in plain language and adds links to the regulations.
+  %% step question->evaluator: The second question is "apa saja dasar hukum cyber-notary?", about the legal basis for cyber notaries.
+  %% step evaluator->classifier: It needs a search as well.
+  %% step classifier->search: No single law is named, so the classifier chooses the broad search.
+  %% step search->es: The search agent builds the query and runs it on the larger collection.
+  %% step es->writer: From here, the path is the same for both questions.
+`;
+
+export const progressive = `
+flowchart LR
+  corpus["legal<br/>documents"] --> es[("Elastic-<br/>search")]
+  corpus --> clean["clean and<br/>check"]
+  clean --> kuhp[("KUHP")]
+  clean --> perdata[("KUHPerdata")]
+  clean --> next[("next law")]
+  %% step corpus->es: Most documents go into Elasticsearch, which copes better with imperfect text and needs no vectors.
+  %% step corpus->clean: The most used laws are cleaned first.
+  %% step clean->kuhp: The criminal code gets its own vector store.
+  %% step clean->perdata: So does the civil code.
+  %% step clean->next: Another law can follow when its text is ready. The classifier gets one more destination, and the other parts stay the same.
+`;
+
+## Summary
+
+Lexin Chat answers questions about Indonesian law in everyday language and links to the regulations it used. It was built at the Universitas Indonesia Center for Legal Informatics, where I worked on it as a software engineer intern from January to June 2025.
+
+Finding the right text turned out to be the hard part. Legal documents are long, their articles depend on each other, and many official PDF files produce broken text. The search went through five versions, and this report explains why each one was replaced. Parts 2 and 3 introduce the two search methods behind them.
+
+The report is based on a technical paper I wrote with Adila Alfa Krisnadhi, Alfan Farizki Wicaksono and Panca Hadi Putra. Scroll or use the arrow keys to move through the slides.
+
+## Part 1: The system
+
+Answering a question takes several model calls and at least one search, so it is much slower than a normal web request. The system is divided into services so that this slow work does not block the rest.
+
+<Deck title="Part 1: The system">
+	<Slide id="request" title="From question to answer" caption="Each service has one responsibility. The web app, the API and the worker are named after Greek gods.">
+		<Diagram code={request} title="The web app sends a question to the API, which queues it. A worker writes the answer to the database in parts, and the web app shows them." />
+	</Slide>
+	<Slide id="queue" title="Why there is a queue" caption="The API could also have written the answer itself, within the request." layout="side">
+		<Compare title="Answering within the request compared with using a queue" sides={["Within the request", "Through a queue"]} rows={[
+			{ about: "While an answer is written", cells: ["The connection stays open until it is done", "The API has already finished its part"] },
+			{ about: "When many questions arrive", cells: ["They compete for the same API processes", "They wait in the queue for a worker"] },
+			{ about: "To handle more questions", cells: ["The whole API is scaled", "Only the workers are scaled"] },
+			{ about: "What it costs", cells: ["Fewer services to run", "A queue to run, and another way to send answers back"] },
+		]} />
+	</Slide>
+	<Slide id="workers" title="Scaling the slow part" caption="Hermes does the searching and writing. More copies of it can run side by side." tone="field">
+		<Diagram code={workers} title="The API fills one queue. Three workers take questions from it and write to the same database." />
+	</Slide>
+</Deck>
+
+## Part 2: Dense retrieval
+
+A language model does not reliably know the exact text of a law. Lexin Chat therefore looks up the text first and gives it to the model, a method called retrieval-augmented generation (RAG). The answer can only be as good as the text that was found.
+
+There are two common ways to find it. This part covers dense retrieval, which compares meanings. Part 3 covers sparse retrieval, which compares words.
+
+<Deck title="Part 2: Dense retrieval">
+	<Slide id="rag" title="Search first, then write" caption="This is the basic form of RAG, and all five versions build on it.">
+		<Diagram code={rag} title="A question is used to search for passages, and a language model writes an answer from them." />
+	</Slide>
+	<Slide id="meaning" title="Searching by meaning" caption="People rarely use the words of the law. Vector search, also called dense search, can still connect the two." layout="side">
+		<Diagram code={meaning} title="A question and a legal phrase go through the same embedding model and end up as nearby vectors." />
+	</Slide>
+	<Slide id="cosine" title="Cosine similarity" caption="Two vectors are compared by the angle between them. Real vectors have hundreds of dimensions or more; the picture uses two." layout="side">
+		<Plot shapes={cosine} title="Three vectors from one origin. The question and livestock theft point in nearly the same direction, notary fees in another." steps={[
+			{ note: "The question is a vector, an arrow with a direction." },
+			{ note: `The passage on livestock theft points in almost the same direction. The cosine of the angle is ${cosines.theft}, close to the maximum of 1.` },
+			{ note: `A passage on notary fees points elsewhere, and its cosine is ${cosines.other}. It does not matter that this arrow is longer.` },
+		]} />
+	</Slide>
+	<Slide id="knn" title="Comparing with everything" caption="The simplest search is called k-nearest neighbors (kNN). In this picture, closer points stand for more similar vectors." layout="side">
+		<Plot shapes={naive} title="A query point among forty others. It is compared with all of them, and the three closest are kept." steps={[
+			{ note: "The question is placed among the vectors of all chunks." },
+			{ note: `It is compared with every one of them, here ${collection} comparisons.` },
+			{ note: "The three closest are returned. The result is exact, but the work grows with every document that is added." },
+		]} />
+	</Slide>
+	<Slide id="lsh" title="Approximate search: LSH" caption="Approximate methods (ANN) skip most comparisons and accept a small error. Locality-sensitive hashing is one example. Lexin Chat did not use it." layout="side">
+		<Plot shapes={lsh} title="Vectors on a circle, divided by three random lines into buckets with binary codes. The closest vector is just outside the bucket of the question." steps={[
+			{ note: "A random line through the center divides the vectors in two. One side gets a 1, the other a 0." },
+			{ note: "With three lines, each vector gets a code of three digits. Vectors in similar directions often share a code." },
+			{ note: `The question has the code ${lshSize.code}. It is only compared with the ${lshSize.bucket} vectors in that bucket, instead of all ${lshSize.all}.` },
+			{ note: "The closest vector is just across a line, so it is missed. Using several sets of random lines makes this less likely." },
+		]} />
+	</Slide>
+	<Slide id="hnsw" title="Approximate search: HNSW" caption="Lexin Chat used Hierarchical Navigable Small World, a graph in layers. Each vector is linked to some of its neighbors." layout="side">
+		<Plot shapes={hnsw} title="Three layers of linked points. The search walks through the top and middle layers and finds the closest points in the bottom layer." steps={[
+			{ note: "The top layer has only a few vectors. From one of them, the search follows links to the one closest to the question, the larger square." },
+			{ note: "It continues from the same vector one layer down, where there are more vectors and shorter links. Here, none of its neighbors is closer." },
+			{ note: "The bottom layer has all vectors. The search follows links as long as they lead closer." },
+			{ note: `It finds the same three as the naive search, with ${compared} vectors compared instead of ${collection}. This is not guaranteed, and the links take up extra memory.` },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 3: Sparse retrieval
+
+Sparse retrieval looks for the words of the question in the text. Elasticsearch, which Lexin Chat uses for this, ranks the results with a formula called BM25. The examples use the five items of Article 363 of the criminal code as if each were a document.
+
+<Deck title="Part 3: Sparse retrieval">
+	<Slide id="inverted-index" title="An index of words" caption="For every word, the index lists the documents that contain it. This is part of the index for the five items." layout="side">
+		<CodeSteps code={index} steps={[
+			{ lines: [1, 2], note: "For the question \"pencurian ternak\", or theft of livestock, only two rows have to be read." },
+			{ lines: [1], note: "Items 1 and 2 contain pencurian." },
+			{ lines: [2], note: "Only item 1 contains ternak. The other items are never looked at unless they share a word with the question." },
+		]} />
+	</Slide>
+	<Slide id="bm25" title="Ranking with BM25" caption="Each word of the question adds to the score of a document. This is the form used by Elasticsearch." layout="side">
+		<MathSteps tex={bm25} steps={[
+			"idf is the weight of a word w. N is the number of documents and n is how many contain the word, so rare words weigh more.",
+			"count is how often the word appears in the document. More is better, up to a limit set by k1.",
+			"length / average lowers the score of long documents, which contain more words by chance. b sets how strongly.",
+		]} />
+	</Slide>
+	<Slide id="saturation" title="Repeating a word" caption="The effect of count for a document of average length, with the default k1 of 1.2." layout="side">
+		<Plot shapes={curve} title="A curve that rises quickly for the first uses of a word and then flattens toward a maximum." steps={[
+			{ note: `One use of the word already gives ${saturated[0]}% of the maximum.` },
+			{ note: `A second use brings it to ${saturated[1]}%.` },
+			{ note: `After ten uses it is ${saturated[2]}%. A document cannot win only by repeating a word many times.` },
+		]} />
+	</Slide>
+	<Slide id="scores" title="Two scores compared" caption="The question is pencurian ternak. The scores are calculated with the default settings of Elasticsearch." layout="side">
+		<Compare title="BM25 scores of items 1 and 2" sides={["Item 1", "Item 2"]} rows={[
+			{ about: "Text", cells: [scores.rows[0].text, scores.rows[1].text] },
+			{ about: `Length (average ${scores.average})`, cells: [`${scores.rows[0].length} words`, `${scores.rows[1].length} words`] },
+			{ about: "Score for pencurian", cells: [scores.rows[0].theft, scores.rows[1].theft] },
+			{ about: "Score for ternak", cells: [scores.rows[0].livestock, scores.rows[1].livestock] },
+			{ about: "Total", cells: [scores.rows[0].total, scores.rows[1].total] },
+		]} />
+	</Slide>
+	<Slide id="paraphrase" title="When the words differ" caption="The question is now mengambil sapi orang lain, or taking someone else's cow." layout="side" tone="field">
+		<CodeSteps code={index} steps={[
+			{ lines: [2], note: "The right item says ternak, livestock. The question says sapi, cow, so there is no match." },
+			{ lines: [5], note: "The only shared word is orang, person. It leads to item 4, about theft by two or more people." },
+			{ lines: [2, 5], note: "The search returns a result, but the wrong one. Dense retrieval is meant for questions like this." },
+		]} />
+	</Slide>
+	<Slide id="two-searches" title="Sparse and dense compared" caption="Neither is better in every case. The five versions are different answers to this trade-off." layout="side">
+		<Compare title="Sparse and dense retrieval compared" sides={["Sparse", "Dense"]} rows={[
+			{ about: "How results are ranked", cells: ["BM25", "Cosine similarity"] },
+			{ about: "What it matches", cells: ["Words that appear in the text", "Text with a similar meaning"] },
+			{ about: "Works well for", cells: ["Exact terms and broad collections", "Questions in everyday language"] },
+			{ about: "Has trouble with", cells: ["Paraphrases and vague questions", "Broken text from PDF files"] },
+			{ about: "Before it can be used", cells: ["The text is indexed", "A vector is calculated for every chunk"] },
+			{ about: "Used in Lexin Chat", cells: ["Elasticsearch", "pgvector with HNSW, later Pinecone"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 4: Five versions
+
+Each version was a response to a problem seen in the one before it.
+
+<Deck title="Part 4: Five versions">
+	<Slide id="indexing" title="Version 1: chunks and vectors" caption="The first version used a standard RAG setup. Before any search, every document was turned into rows of numbers.">
+		<Chunking store="PostgreSQL" title="A page of text is divided into three overlapping chunks. Each chunk becomes a list of numbers, and each pair is stored as a row in PostgreSQL." steps={[
+			"Laws and regulations were collected as PDF files from peraturan.go.id. PyMuPDF extracted their text. Each bar stands for a line of it.",
+			"One vector for a whole law would mix all of its topics. The text is therefore divided into chunks of 5,000 words.",
+			"Neighboring chunks share 200 words, so a sentence at a border is complete in at least one of them.",
+			"The text is cut there. The shared words are now in both chunks.",
+			"The bge-m3 model turns each chunk into a vector, a long list of numbers. The numbers here are made up.",
+			"Each row holds a chunk and its vector. They were stored with pgvector, with an HNSW index as described in part 2.",
+		]} />
+	</Slide>
+	<Slide id="fragments" title="Half an article" caption="Question: which kinds of aggravated theft does Article 363 of the criminal code list? The text is shortened here." layout="side">
+		<Trace text={article} steps={[
+			{ take: "Pasal 363 KUHP\n1. pencurian ternak\n2. pencurian pada waktu ada kebakaran", name: "Chunk 1", note: "The search finds the chunk with the title and the first two items, theft of livestock and theft during a fire." },
+			{ look: "3. di waktu malam dalam sebuah rumah\n4. oleh dua orang atau lebih\n5. dengan merusak", name: "Chunk 2", note: "The other three items are in the next chunk. The search does not return it." },
+			{ name: "Answer", note: "The model only sees chunk 1, so it lists two of the five kinds." },
+		]} />
+	</Slide>
+	<Slide id="full-document" title="Version 2: full documents" caption="To avoid missing clauses, the model now received whole documents. A checker was added to limit the cost.">
+		<Diagram code={fullDocument} title="A checker answers general questions directly. For others, chunks are found, their full documents are loaded, and the model answers." />
+	</Slide>
+	<Slide id="general" title="When no search is needed" caption="Retrieval supplies text that the model does not know reliably. A general question has no such gap, so a search would only add cost and unrelated passages." layout="side">
+		<Compare title="General questions compared with questions that need the law" sides={["General", "Needs the law"]} rows={[
+			{ about: "Example", cells: ["What does pacta sunt servanda mean?", "Which article of the civil code contains it?"] },
+			{ about: "What is asked for", cells: ["An explanation of a concept", "The content or number of a specific rule"] },
+			{ about: "Where the answer comes from", cells: ["What the model learned in training", "The documents that were found"] },
+			{ about: "Why", cells: ["The concept is widely explained and rarely changes", "Exact wording matters, and laws are amended"] },
+			{ about: "If that was the wrong call", cells: ["The answer comes from memory, without a source to check", "An unnecessary search, but the answer can still be right"] },
+		]} />
+	</Slide>
+	<Slide id="corrupted" title="Broken text, wrong vectors" caption="Version 2 still depended on vectors for the entire collection. They were slow to calculate, and only as good as the extracted text.">
+		<Diagram code={corrupted} title="Broken text from a PDF file gives a wrong vector, which does not match the vector of a correct question." />
+	</Slide>
+	<Slide id="tool-calling" title="Version 3: the model writes queries" caption="Keyword search needs no vectors. The idea was that the model would make up for its weakness with paraphrases." layout="side" tone="field">
+		<Diagram code={toolCalling} title="The model writes Elasticsearch queries. One fails with a syntax error, and another returns no documents." />
+	</Slide>
+	<Slide id="template" title="Version 4: queries from a template" caption="A search agent replaced the free-form queries. It fills in predefined templates, and the result is validated before it runs." layout="side">
+		<CodeSteps code={template} steps={[
+			{ lines: [2, 3, 4, 5, 6], note: "The structure comes from a template, so the query is always valid." },
+			{ lines: [7], note: "The agent turns the question into search terms. Here they mean \"authority of a notary\"." },
+			{ lines: [12], note: "The number of results is limited, which keeps the text for the next step short." },
+		]} />
+	</Slide>
+	<Slide id="versions" title="What each version changed" caption="Version 4 was reliable but still missed paraphrases. Version 5 brought vector search back for part of the documents." layout="side">
+		<Compare title="The five versions of the search" sides={["What it solved", "What was left"]} rows={[
+			{ about: "1. Chunks and vectors", cells: ["Finds text by meaning", "Articles split between chunks"] },
+			{ about: "2. Full documents", cells: ["Clauses no longer missing", "High cost, and broken PDF text"] },
+			{ about: "3. Queries by the model", cells: ["No vectors to calculate", "Invalid queries and empty results"] },
+			{ about: "4. Queries from templates", cells: ["Searches that always run", "Paraphrases and vague questions"] },
+			{ about: "5. Both kinds of search", cells: ["Each question gets a suitable search", "Older laws can rank above newer ones"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 5: The final design
+
+The fifth version uses both kinds of search and decides for each question which one to use. The work is divided between agents, which are separate model calls with a narrow task each.
+
+<Deck title="Part 5: The final design">
+	<Slide id="pipeline" title="Two questions, two routes" caption="The classifier and the vector stores are new. The other agents were already there in version 4.">
+		<Diagram code={pipeline} title="An evaluator and a classifier route each question to vector stores or to Elasticsearch. An answer generator and a chatbot agent write the reply." />
+	</Slide>
+	<Slide id="agents" title="Why the work is divided" caption="Version 3 gave one model a lot of freedom. The later versions give each agent one task and a fixed kind of output." layout="side">
+		<Compare title="One model with a tool compared with separate agents" sides={["One model with a tool", "Separate agents"]} rows={[
+			{ about: "Who chooses the search", cells: ["The model, while it answers", "The classifier, as a step of its own"] },
+			{ about: "When an answer is wrong", cells: ["Hard to tell which decision caused it", "The output of each step can be checked"] },
+			{ about: "To improve one step", cells: ["The shared prompt changes", "One agent changes"] },
+			{ about: "What it costs", cells: ["Fewer model calls", "Several model calls for one question"] },
+		]} />
+	</Slide>
+	<Slide id="progressive" title="Cleaning the data in stages" caption="Vector search needs clean text, and cleaning every document first would have delayed the release.">
+		<Diagram code={progressive} title="Most documents go to Elasticsearch. The most used laws are cleaned and get their own vector stores, one at a time." />
+	</Slide>
+</Deck>
+
+## Results
+
+The final version is a working prototype. The versions were compared by the failures seen during development, and the paper does not include benchmark scores. Measuring the share of correct and complete answers on a fixed set of questions would be a useful next step.
+
+The paper names these limits:
+
+- Older laws can rank above their amendments. A search for the law on notaries often returns Law 30 of 2004 before Law 2 of 2014, which amended it, because the older text contains the search terms more often.
+- Court rulings are not included, although they matter for how a law is interpreted.
+- The documents are updated by hand, so new regulations can be missing for a while.
+- Questions that need many documents, such as all amendments to a law, can exceed what the model can read at once.
+
+Planned improvements include collecting new regulations automatically and taking the date of a law into account when ranking results.
+
+## Source
+
+The prototype was hosted at [chat.lexin.cs.ui.ac.id](https://chat.lexin.cs.ui.ac.id/). The backend uses Python, FastAPI and RabbitMQ, the search uses Elasticsearch and Pinecone, the agents use Gemini 2.0 Flash, and the web app uses React and Supabase.
+
+The research was supported by the Universitas Indonesia Center for Legal Informatics, and the Faculty of Computer Science provided the hosting.
