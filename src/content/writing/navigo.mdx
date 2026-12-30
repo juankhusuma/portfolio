@@ -1,0 +1,186 @@
+---
+title: "Navigo: Legal Help for Small Businesses and Creators"
+description: "A report on Navigo, a web app that drafts agreements, checks contracts and finds regulations: who it is for, how it works, and how easy people found it."
+publishDate: 2024-09-12
+tags: ["Next.js", "RAG", "Usability", "Case Study"]
+img: "/assets/projects/navigo.jpg"
+img_alt: "A person writing on paper documents at a desk"
+format: deck
+---
+
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide } from "@ds/deck/Deck";
+import { MathSteps } from "@ds/deck/MathSteps";
+import { Plot } from "@ds/deck/Plot";
+import { Diagram } from "@ds/diagram/Diagram";
+import { susMath, susPlot } from "@/demos/sus";
+
+export const generator = `
+flowchart LR
+  choose["Choose<br/>a purpose"] --> list["See what<br/>is needed"]
+  %% tip: The user picks a purpose, such as an agreement or a copyright registration.
+  list --> fill["Fill in<br/>a form"]
+  %% tip: Navigo lists the documents this requires and which of them it can write.
+  fill --> draft["Get a draft"]
+  %% tip: The form asks for the title, date, parties, and what they agree on.
+  draft --> download(["Download"])
+  %% tip: The draft appears next to the form and can be downloaded.
+`;
+
+export const analysis = `
+Score 4/5
+
+The document is fairly complete.
+It covers rights, disputes and
+force majeure.
+
+To improve
+1. Describe the cooperation more clearly
+2. Say exactly what each side provides
+3. Add when and how payment happens
+4. Complete the second party's details
+`;
+
+export const containers = `
+flowchart LR
+  user(["User"]) --> web["Web app<br/>Next.js"]
+  web --> api["API<br/>Next.js"]
+  api --> store[("Firestore")]
+  api --> vectors[("Pinecone")]
+  api --> model["Gemini"]
+  %% step user->web: The user works in a web app on a computer or phone.
+  %% step web->api: The web app and its API are both built with Next.js, so they live in one project.
+  %% step api->store: Firestore keeps user accounts and the documents they made.
+  %% step api->vectors: Pinecone keeps the legal texts in a form that can be searched by meaning.
+  %% step api->model: Gemini, Google's language model, writes and analyzes text.
+`;
+
+export const collecting = `
+flowchart LR
+  pdf["Public PDFs"] --> text["Text"]
+  %% tip: Laws, regulations and court decisions were collected from public government sources.
+  text --> clean["Sorted and<br/>cleaned"]
+  %% tip: The text was taken out of the files, sorted into categories and cleaned.
+  clean --> vector["Vectors"]
+  %% tip: Each text was turned into an embedding, a list of numbers that represents its meaning.
+  vector --> db[("Pinecone")]
+  %% tip: The vectors were stored in Pinecone, ready to be searched.
+`;
+
+export const answering = `
+sequenceDiagram
+  participant user as User
+  participant api as API
+  participant db as Pinecone
+  participant model as Gemini
+  user->>api: question
+  %% tip: "What can I do if someone copied my song?"
+  api->>db: search
+  %% tip: The API looks for legal texts with a related meaning.
+  db-->>api: legal texts
+  %% tip: The closest texts come back.
+  api->>model: both
+  %% tip: Gemini gets the question together with those texts, and uses them as its reference.
+  model-->>api: answer
+  %% tip: It explains the legal steps, the rules behind them, and how to prevent the problem next time.
+  api-->>user: answer
+  %% tip: The answer appears in the chat.
+`;
+
+## Summary
+
+Navigo is a web app that helps small businesses and independent creators with legal questions. It drafts agreements, checks contracts, finds regulations and lists lawyers.
+
+I built it with Bryan Jeshua Mario Timung and Robert Benyamin for GEMASTIK XVII, a national student technology competition, where it won first place in 2024.
+
+In a usability test with 40 people it scored 83.3 out of 100. The average for this test is 68.
+
+## Part 1: Who it is for
+
+Hiring a lawyer is expensive, and the rules are spread over many places. Before designing anything, we interviewed four people in April and May 2024.
+
+<Deck title="Part 1: Who it is for">
+	<Slide id="interviews" title="Four interviews" caption="What each person struggled with, and the part of Navigo that addresses it.">
+		<Compare title="Problems from the interviews and the matching features" sides={["Problem", "In Navigo"]} rows={[
+			{ about: "Songwriter", cells: ["Cannot write or judge an agreement", "Document generator, MoU analyzer"] },
+			{ about: "Marketer", cells: ["Trademark registration is unclear", "Document generator, law finder"] },
+			{ about: "Food business owner", cells: ["Permits are complicated", "Product permit check"] },
+			{ about: "Lawyer", cells: ["Hard to reach new clients", "Lawyer finder"] },
+		]} />
+	</Slide>
+</Deck>
+
+An MoU, or memorandum of understanding, is a written agreement between two parties who plan to work together.
+
+## Part 2: What it does
+
+Two features work with documents and two with questions. The lawyer finder is for cases that need a person: it filters lawyers by field, price and rating.
+
+<Deck title="Part 2: What it does">
+	<Slide id="generator" title="Writing a document" tone="mark">
+		<Diagram code={generator} title="The user chooses a purpose, sees which documents are needed, fills in a form, and downloads the draft." />
+	</Slide>
+	<Slide id="analysis" title="Checking a contract" caption="A result of the MoU analyzer, shortened and translated from Indonesian." layout="side">
+		<CodeSteps code={analysis} steps={[
+			{ lines: [1], note: "The user uploads a contract and gets a score." },
+			{ lines: [3, 4, 5], note: "A short summary says what the document already covers." },
+			{ lines: [7, 8, 9, 10, 11], note: "The rest is a list of weak points, such as a missing payment date, to fix before signing." },
+		]} />
+	</Slide>
+	<Slide id="questions" title="Two ways to ask" tone="field">
+		<Compare title="Law finder and chatbot" sides={["Law finder", "Chatbot"]} rows={[
+			{ about: "Question", cells: ["“rules for skincare ads”", "“What can I do if someone copied my song?”"] },
+			{ about: "Result", cells: ["A list of regulations", "An explanation with steps"] },
+			{ about: "Useful for", cells: ["Reading the rule itself", "Knowing what to do next"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 3: How it works
+
+A language model can misremember a law. Navigo therefore looks up legal texts first and gives them to the model together with the question. This is called retrieval-augmented generation, or RAG.
+
+<Deck title="Part 3: How it works">
+	<Slide id="containers" title="The parts of the app">
+		<Diagram code={containers} title="A Next.js web app calls a Next.js API, which uses Firestore, Pinecone and Gemini." />
+	</Slide>
+	<Slide id="collecting" title="Preparing the legal texts" caption="Collecting took about two days, and processing took one.">
+		<Diagram code={collecting} title="Public PDFs are turned into text, cleaned, converted to vectors and stored in Pinecone." />
+	</Slide>
+	<Slide id="answering" title="Answering a question" tone="field">
+		<Diagram code={answering} title="The API searches Pinecone for related legal texts and sends them to Gemini with the question." />
+	</Slide>
+</Deck>
+
+## Part 4: How easy it is to use
+
+We used the System Usability Scale (SUS), a standard questionnaire with ten statements. People answer each one from 1, strongly disagree, to 5, strongly agree.
+
+<Deck title="Part 4: How easy it is to use">
+	<Slide id="sus-score" title="One person's score" caption="Odd statements are positive (“easy to use”) and even ones are negative (“unnecessarily complex”). These are the points of the first respondent." layout="side">
+		<MathSteps tex={susMath} steps={[
+			"For a positive statement, a higher answer is better. A 5 is worth 4 points, a 4 is worth 3, and so on.",
+			"For a negative statement it is the other way around. A 1 is worth 4 points, a 3 is worth 2.",
+			"The points add up to 40 at most. Multiplying by 2.5 turns that into a score out of 100.",
+		]} />
+	</Slide>
+	<Slide id="sus-all" title="All 40 scores" caption="Each square is one person. The scale starts at 65." layout="side">
+		<Plot title="The 40 scores lie between 75 and 95, with an average of 83.3. The general SUS average is 68." shapes={susPlot} height={370} steps={[
+			{ note: "Students, creators, lawyers, lecturers and business owners took part. Their scores range from 75 to 95." },
+			{ note: "The average is 83.3." },
+			{ note: "The usual average for SUS is 68. Everyone rated Navigo above it." },
+		]} />
+	</Slide>
+</Deck>
+
+## Results
+
+Navigo won first place at GEMASTIK XVII. The usability score puts it in the 90th to 95th percentile of the benchmark we used.
+
+SUS measures how easy an app feels. It does not tell whether the legal answers are correct, and the report has no test for that.
+
+Development continued after the competition. [Team Workflow on Navigo](/blog/team-workflow/) describes how the later team worked together.
+
+## Source
+
+This is a short version of our final report for GEMASTIK XVII, "Navigo: Solusi Advis Hukum Terpadu Kreator dan UMKM Berbasis AI-Integrated Web App" (Universitas Indonesia, 2024), by Bryan Jeshua Mario Timung, Juan Dharmananda Khusuma and Robert Benyamin.

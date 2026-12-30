@@ -1,0 +1,239 @@
+---
+title: "ANOTA: A Backend for Annotating Indonesian Grammar"
+description: "A report on ANOTA, a web app for building grammar correction datasets: how a document moves through it, who may do what, and what a load test showed."
+publishDate: 2025-12-11
+tags: ["Django", "System Design", "Load Testing", "Case Study"]
+img: "/assets/projects/anota.jpg"
+img_alt: "A sentence split into numbered words, with the word disease marked and corrected to diseases"
+format: deck
+---
+
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide } from "@ds/deck/Deck";
+import { MathSteps } from "@ds/deck/MathSteps";
+import { Plot } from "@ds/deck/Plot";
+import { Diagram } from "@ds/diagram/Diagram";
+import { kappa, latency, span } from "@/demos/anota";
+
+export const formats = `
+M2
+S People get certain disease because of genetic changes .
+A 3 4|||Nn|||diseases|||REQUIRED|||-NONE-|||0
+
+Parallel
+People get certain disease because of ...
+People get certain diseases because of ...
+`;
+
+export const journey = `
+flowchart LR
+  upload["Upload"] --> split["Split into<br/>sentences"]
+  %% tip: An admin uploads a document to a project.
+  split --> annotate["Annotate"]
+  %% tip: The sentences are assigned to several annotators, who mark errors and suggest corrections.
+  annotate --> review["Review"]
+  %% tip: One reviewer checks their annotations and can add an error they missed.
+  review --> export["Export"]
+  %% tip: The required corrections are applied to the text, and the result is exported as M2 or parallel text.
+`;
+
+export const locks = `
+flowchart LR
+  open["Annotating"] --> sent["Submitted<br/>locked"]
+  sent -->|no review yet| open
+  sent --> done["Reviewed<br/>locked"]
+  done -->|admin, with a reason| again["Review<br/>reopened"]
+  %% step open->sent: Submitting locks the annotations, so they cannot change while someone reviews them.
+  %% step sent->open: The annotator can reopen their own work, but only while no review exists.
+  %% step sent->done: When the reviewer submits, the review is locked as well.
+  %% step done->again: An admin can reopen the review and has to give a reason, which is saved. The annotator's work stays locked.
+`;
+
+export const access = `
+flowchart LR
+  request(["request"]) --> head{Head of<br/>research?}
+  head -->|yes| allow([allowed])
+  head -->|no| role{Role in this<br/>project?}
+  role -->|yes| allow
+  role -->|no| deny([refused])
+  %% step request->head: Every request is checked. The first question is whether the user is the head of research.
+  %% step head->allow: The head of research can open every project.
+  %% step head->role: For everyone else, the app looks for the needed role in this one project.
+  %% step role->allow: A reviewer in project A can review there.
+  %% step role->deny: The same person may only be an annotator in project B, so a review there is refused.
+`;
+
+export const sentences = `
+def split_sentences(self):
+    try:
+        return nltk.sent_tokenize(self.text)
+    except Exception:
+        text = self.text or ''
+        parts = re.split(r'(?<=[.!?])\\s+', text)
+        return [p for p in (s.strip() for s in parts) if p]
+`;
+
+export const duplicate = `
+flowchart LR
+  file["Document"] --> hash["SHA-256<br/>hash"]
+  hash --> known{Seen<br/>before?}
+  known -->|no| save[(Saved)]
+  known -->|yes| reject([Rejected])
+  %% step file->hash: The content is turned into a short code. The same content always gives the same code.
+  %% step hash->known: The app looks for that code among the documents it already has.
+  %% step known->save: A new code means a new document.
+  %% step known->reject: A known code means the text was uploaded before. The admin can still allow it with allow_duplicate=true.
+`;
+
+export const server = `
+flowchart LR
+  web["Web app"] --> caddy["Caddy"]
+  %% tip: Caddy receives every request and handles HTTPS.
+  caddy --> django["Django<br/>5 workers"]
+  %% tip: It passes the request to one of five Gunicorn workers running the Django app.
+  django --> pool["PgBouncer"]
+  %% tip: PgBouncer keeps a set of database connections open and lends one to each transaction.
+  pool --> db[("PostgreSQL")]
+  %% tip: Many requests can then share a small number of connections to PostgreSQL.
+`;
+
+export const hashing = `
+sequenceDiagram
+  participant users as Users<br/>logging in
+  participant worker as Django<br/>worker
+  participant other as Other<br/>user
+  users->>worker: passwords
+  %% tip: All test users log in while the test is starting up.
+  worker->>worker: hash
+  %% tip: PBKDF2 repeats its calculation many times. That makes passwords hard to guess, and it keeps the processor busy.
+  other->>worker: open
+  %% tip: A simple request arrives and has to wait. The workers can switch tasks while they wait for the database, but a calculation has no such pause.
+  worker-->>users: signed in
+  %% tip: The logins finish first.
+  worker-->>other: document
+  %% tip: Then the simple request gets its answer, later than usual.
+`;
+
+## Summary
+
+ANOTA is a web app where people correct Indonesian sentences together. The corrections become a dataset for training software that fixes grammar automatically.
+
+It was my undergraduate thesis at Universitas Indonesia, written with Lim Bodhi Wijaya. We built the backend, and another team built the frontend.
+
+A load test found that it handles 50 users at once. With 150, logging in became the bottleneck.
+
+## Part 1: What the dataset contains
+
+Software learns to correct grammar from pairs of sentences: one with mistakes, one corrected by a person. English has several such datasets. For Indonesian we found synthetic ones, but no large one annotated by experts.
+
+<Deck title="Part 1: What the dataset contains">
+	<Slide id="span" title="One correction" caption="The start of an English example sentence. An annotator marks the words that are wrong and writes what they should be." layout="side">
+		<Plot title="Six numbered words. The word disease, number 3, is marked and corrected to diseases." shapes={span} height={250} steps={[
+			{ note: "The sentence is split into words, numbered from 0." },
+			{ note: "The annotator marks “disease”. It starts at 3 and ends before 4." },
+			{ note: "They choose an error type, here a noun error, and write the correction." },
+		]} />
+	</Slide>
+	<Slide id="formats" title="Two export formats" caption="ANOTA writes both files itself. In the parallel file, the two sentences share one line with a tab between them. They are shortened here." layout="side">
+		<CodeSteps code={formats} steps={[
+			{ lines: [2], note: "In M2, S is the original sentence." },
+			{ lines: [3], note: "A is one correction: words 3 to 4, a noun error (Nn), replaced with “diseases”. The 0 at the end is the annotator." },
+			{ lines: [6, 7], note: "The parallel format only has the sentence before and after." },
+		]} />
+	</Slide>
+	<Slide id="by-hand" title="What the app takes over">
+		<Compare title="Annotating by hand and with ANOTA" sides={["By hand", "With ANOTA"]} rows={[
+			{ about: "Assignments", cells: ["Hard to track", "Listed per person"] },
+			{ about: "Error types", cells: ["Remembered", "Chosen from a list"] },
+			{ about: "Dataset files", cells: ["Converted by hand", "Exported"] },
+			{ about: "Agreement", cells: ["Not measured", "Calculated"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 2: From upload to export
+
+Several people work on the same document, one after another. The backend has to know whose turn it is.
+
+<Deck title="Part 2: From upload to export">
+	<Slide id="journey" title="The path of a document" tone="mark">
+		<Diagram code={journey} title="A document is uploaded, split into sentences, annotated, reviewed and exported." />
+	</Slide>
+	<Slide id="locks" title="Locked after submitting" caption="A review only makes sense if the text under it stays the same.">
+		<Diagram code={locks} title="Submitted annotations are locked. The annotator can reopen them until a review exists. After that only the review can be reopened, by an admin with a reason." />
+	</Slide>
+	<Slide id="access" title="Roles belong to a project" caption="One person can be a reviewer in one project and an annotator in another." tone="field">
+		<Diagram code={access} title="The head of research is always allowed. Everyone else needs the right role in the project of the request." />
+	</Slide>
+</Deck>
+
+If someone opens a document that was not assigned to them, the answer is 404, "not found". A 403, "forbidden", would tell them that the document exists.
+
+## Part 3: Checks on the data
+
+Mistakes in the input end up in the dataset, so the backend checks documents when they arrive and annotations when they are reviewed.
+
+<Deck title="Part 3: Checks on the data">
+	<Slide id="duplicate" title="The same document twice">
+		<Diagram code={duplicate} title="The hash of a document is compared with those of earlier documents. A known hash is rejected unless the admin allows it." />
+	</Slide>
+	<Slide id="sentences" title="Splitting into sentences" caption="The split should not fail just because the language library does." layout="side">
+		<CodeSteps code={sentences} steps={[
+			{ lines: [2, 3], note: "NLTK, a language library, splits the text. It can tell many abbreviations from the end of a sentence." },
+			{ lines: [4, 5], note: "If NLTK fails, for example because its data is not installed, the upload continues." },
+			{ lines: [6, 7], note: "A simpler rule takes over: split after a period, exclamation mark or question mark that is followed by a space." },
+		]} />
+	</Slide>
+	<Slide id="kappa" title="Do two people agree?" caption="Cohen's kappa for a made-up example with ten places in a text. Both people mark 4, neither marks another 4, and each marks 1 alone." layout="side">
+		<MathSteps tex={kappa} steps={[
+			"They agree on 8 of 10 places.",
+			"Each of them marks half of the places. Two people doing that at random would still agree half of the time.",
+			"Kappa removes that luck. 1 is full agreement, 0 is no better than chance, and below 0 they agree less than chance.",
+		]} />
+	</Slide>
+</Deck>
+
+ANOTA compares the annotator with the reviewer. Two annotations count as the same if they have the same sentence, start, end and error type.
+
+## Part 4: How many users it can handle
+
+We tested the app with Locust, which simulates users. About two thirds were annotators, and the rest were reviewers and admins. They paused between requests, as people do.
+
+<Deck title="Part 4: How many users it can handle">
+	<Slide id="server" title="What was tested" caption="Everything ran on one server with 2 virtual CPUs and 2 GiB of memory.">
+		<Diagram code={server} title="Requests pass through Caddy, one of five Django workers and PgBouncer to PostgreSQL." />
+	</Slide>
+	<Slide id="load" title="50 users and 150 users" caption="With three times the users, the server handled less than twice the requests. The processor was at 100%.">
+		<Compare title="Load test results" sides={["50 users", "150 users"]} rows={[
+			{ about: "Requests per second", cells: ["10", "17"] },
+			{ about: "Median response", cells: ["59 ms", "280 ms"] },
+			{ about: "95% finished within", cells: ["390 ms", "4.9 s"] },
+			{ about: "Failed requests", cells: ["0 of 5,153", "28 of 8,453"] },
+		]} />
+	</Slide>
+	<Slide id="latency" title="The slowest request" caption="The time within which 95% of requests finished, with 150 users." layout="side">
+		<Plot title="Bar chart of response times with 150 users. Logging in took 46 seconds, the other nine requests between 3.6 and 6.8 seconds." shapes={latency} steps={[
+			{ note: "Nine kinds of requests took between 3.6 and 6.8 seconds." },
+			{ note: "Logging in took 46 seconds. With 50 users it took about 1 second." },
+		]} />
+	</Slide>
+	<Slide id="hashing" title="Why logging in slows down everyone" tone="field">
+		<Diagram code={hashing} title="Checking passwords keeps the workers busy, so other requests have to wait." />
+	</Slide>
+</Deck>
+
+Slow password hashing is a protection, so removing it is not a fix. The thesis recommends logging in less often by refreshing tokens, looking at other hashing methods, adding workers, and caching. For more than 100 users it recommends at least 4 virtual CPUs and 4 GiB of memory.
+
+## Results
+
+The backend has 62 endpoints. Unit tests cover all of its code, and all 135 acceptance tests passed. We ran those against the API with Postman, so they say nothing about how annotators find the app to use.
+
+The thesis concludes that on this server, ANOTA is ready for fewer than 50 users at the same time.
+
+Two things are left for later: suggesting corrections with AI, and a standard list of error types for Indonesian.
+
+## Source
+
+This is a short version of our thesis, "Development of a Web-Based Backend Application for Grammatical Error Correction Dataset Annotation Using Agile Methodology" (Universitas Indonesia, 2025), supervised by Dr. Ika Alfina.
+
+I worked on annotation, review, unit and load testing, and deployment. Lim Bodhi Wijaya worked on authentication, users, documents, projects, and the dashboard. Alden Luthfi and Samuel Taniel Mulyadi set the requirements and built the frontend.

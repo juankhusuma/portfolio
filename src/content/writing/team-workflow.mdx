@@ -1,0 +1,220 @@
+---
+title: "Team Workflow on Navigo: Tickets, Branches, and Reviews"
+description: "The tools our team used to build Navigo, the problems we still had, and the rules that fixed them."
+publishDate: 2025-04-28
+tags: ["Teamwork", "Git", "Code Review", "CI/CD"]
+img: "/assets/projects/team-workflow.jpg"
+img_alt: "Six Git branches drawn as lanes, with commits moving between them"
+format: deck
+---
+
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide } from "@ds/deck/Deck";
+import { Plot } from "@ds/deck/Plot";
+import { Diagram } from "@ds/diagram/Diagram";
+import { branches } from "@/demos/branches";
+
+export const path = `
+flowchart LR
+  ticket["Ticket<br/>Jira"] --> branch["Branch<br/>GitHub"]
+  %% tip: Every piece of work starts as a ticket with one owner.
+  branch --> pr["Pull request<br/>GitHub"]
+  %% tip: The owner writes the code on a branch made for that ticket.
+  pr --> review["Review<br/>CodeRabbit, then a person"]
+  %% tip: A pull request gets a summary from CodeRabbit before a teammate reads it.
+  review --> staging["Staging<br/>GitHub Actions"]
+  %% tip: Merged code is tested and deployed to the staging server.
+`;
+
+export const ticket = `
+Bugfix legal QnA chatbot
+
+Description
+  The chatbot returns an empty answer
+  when a question is sent twice.
+
+Acceptance criteria
+  - Both questions get an answer
+  - A test covers the case
+
+Assignee      one person
+Story points  3
+`;
+
+export const ready = `
+flowchart LR
+  backlog[Backlog] --> check{Ready?}
+  check -->|yes| todo[To do]
+  check -->|no| backlog
+  todo --> progress[In progress]
+  progress --> done[Done]
+  %% step backlog->check: Before a sprint, each ticket is checked for a description, acceptance criteria, an assignee and story points.
+  %% step check->backlog: If one is missing, the ticket stays in the backlog.
+  %% step check->todo: If it has all four, it can join the sprint.
+  %% step todo->progress: Everyone moves their own tickets. Halfway through the sprint, a 5 to 10 minute check brings the board up to date.
+  %% step progress->done: A ticket that has been stuck for days gets help then, not at the end of the sprint.
+`;
+
+export const review = `
+sequenceDiagram
+  participant dev as Developer
+  participant pr as Pull request
+  participant rabbit as CodeRabbit
+  participant mate as Teammate
+  dev->>pr: open
+  %% tip: The developer opens a small pull request from a ticket branch.
+  rabbit->>pr: summary, diagram
+  %% tip: CodeRabbit explains what changed and draws how the parts call each other.
+  rabbit->>pr: problems found
+  %% tip: It also comments on problems in the code.
+  mate->>pr: read and review
+  %% tip: Only then does a teammate look. Someone from AI can follow a web change without reading every line first.
+  dev->>pr: merge to staging
+  %% tip: After the review, the branch is merged into staging.
+`;
+
+export const pipeline = `
+flowchart LR
+  push([Push to staging]) --> tests{Tests pass?}
+  tests -->|yes| image[Docker image]
+  tests -->|no| stop([Stop])
+  image --> hub[(Docker Hub)]
+  hub --> server[Staging server]
+  %% step push->tests: A push to staging starts GitHub Actions, which installs the app and runs its unit tests.
+  %% step tests->stop: If a test fails, nothing is deployed.
+  %% step tests->image: If all of them pass, the app is built into a Docker image.
+  %% step image->hub: The image is uploaded to Docker Hub.
+  %% step hub->server: The staging server downloads the new image and restarts the app.
+`;
+
+export const workflow = `
+on:
+  push:
+    branches: [staging]
+
+steps:
+  - name: Run unit tests
+    run: pytest --cov=.
+    continue-on-error: false
+
+  - name: Build and push Docker image
+    uses: docker/build-push-action@v2
+    with:
+      push: true
+      tags: .../navigo-backend:staging
+
+  - name: Releasing New Version
+    uses: appleboy/ssh-action@v1.2.0
+`;
+
+export const baseline = `
+flowchart LR
+  v0["v0.dev<br/>first draft"] --> dashboard["Dashboard<br/>the reference"]
+  %% tip: We built the dashboard first with v0.dev and adjusted it until it looked right.
+  dashboard --> pages["New page"]
+  %% tip: Each new page follows the layout, spacing and colors of the dashboard.
+  shadcn["shadcn/ui<br/>components"] --> pages
+  %% tip: Its buttons, cards and forms come from shadcn/ui, without personal changes.
+  pages --> merge([Merge])
+  %% tip: Interface code that does not use shadcn/ui is not merged.
+`;
+
+## Summary
+
+[Navigo](/blog/navigo/) is an AI-powered legal app for small businesses. Our team had people from project management, AI and web development, worked remotely, and had no designer.
+
+We chose our tools early: Jira, GitHub, CodeRabbit, Discord and LINE. They did not prevent unclear tickets, merge conflicts or mismatched pages. What helped was agreeing on how to use them, and this post covers those rules.
+
+## Part 1: Planning the work
+
+At first, some tickets were only a title. Others had no owner, and stayed in the backlog for weeks because everyone thought they belonged to someone else.
+
+<Deck title="Part 1: Planning the work">
+	<Slide id="path" title="One task, start to finish" caption="Each tool covers one stage of the work." tone="field">
+		<Diagram code={path} title="A task goes from a Jira ticket to a branch, a pull request, a review and the staging server." />
+	</Slide>
+	<Slide id="ticket" title="What a ticket needs" caption="The title is from one of our early tickets, which had nothing else. The details below it are an example." layout="side">
+		<CodeSteps code={ticket} steps={[
+			{ lines: [1], note: "This was the whole ticket. It does not say what is broken." },
+			{ lines: [3, 4, 5], note: "A description explains the task to someone who was not in the meeting." },
+			{ lines: [7, 8, 9], note: "Acceptance criteria say when it is done." },
+			{ lines: [11, 12], note: "One person owns it. Story points estimate the effort, and even a small task gets at least one." },
+		]} />
+	</Slide>
+	<Slide id="ready" title="Getting into a sprint">
+		<Diagram code={ready} title="A ticket moves from the backlog to the sprint only when it is ready, then from to do to in progress to done." />
+	</Slide>
+	<Slide id="talking" title="Two places to talk" caption="We kept work that others may need to find again apart from quick messages." layout="side">
+		<Compare title="How the team used Discord and LINE" sides={["Discord", "LINE"]} rows={[
+			{ about: "Used for", cells: ["Group calls, screen sharing and shared documents", "Quick questions, reminders and casual chat"] },
+			{ about: "Good for", cells: ["Finding a discussion again, with a channel for each topic", "Things that need no long discussion"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 2: Changing the code
+
+Branches used to be created and pushed without a pattern, and merge conflicts took hours. Pull requests came with little description, and commit messages said things like "fix stuff" and "final update 2 fr".
+
+<Deck title="Part 2: Changing the code">
+	<Slide id="branches" title="A branch for each job" caption="PBI stands for Product Backlog Item, one piece of work in the sprint. Time runs from left to right." layout="side">
+		<Plot shapes={branches} title="Six branches as lanes. Item branches leave staging and return to it, coldfix leaves and returns to staging, staging goes to master, and hotfix leaves and returns to master." steps={[
+			{ note: "Each backlog item gets its own branch from staging, named after its number." },
+			{ note: "Finished items are merged back into staging and tested together. Nobody pushes to staging directly." },
+			{ note: "If the product owner rejects an item in the sprint review, its changes are removed on coldfix." },
+			{ note: "What was accepted goes to master." },
+			{ note: "A critical bug in master is fixed on hotfix, without waiting for the sprint." },
+		]} />
+	</Slide>
+	<Slide id="review" title="A summary before a review" caption="Without a CodeRabbit summary, a pull request is not reviewed yet.">
+		<Diagram code={review} title="A developer opens a pull request, CodeRabbit adds a summary, a diagram and comments, a teammate reviews it, and it is merged." />
+	</Slide>
+	<Slide id="habits" title="Habits that changed" layout="side">
+		<Compare title="Git habits before and after the rules" sides={["Before", "After"]} rows={[
+			{ about: "Branches", cells: ["Features, fixes and experiments mixed together", "One named branch per change"] },
+			{ about: "Merging", cells: ["Large branches, merged late", "Small parts, merged often"] },
+			{ about: "Conflicts", cells: ["Frequent, and hours of work", "Rare, and solved together at the end of the sprint"] },
+			{ about: "Commit messages", cells: ["\"fix stuff\"", "The reason for the change"] },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 3: Deploying to staging
+
+Staging is the version we showed in the sprint review, so it had to be up to date and working. Nobody deployed it by hand.
+
+<Deck title="Part 3: Deploying to staging">
+	<Slide id="pipeline" title="From push to server" tone="field">
+		<Diagram code={pipeline} title="A push to staging runs the tests. If they pass, a Docker image is built, uploaded and deployed. If not, the process stops." />
+	</Slide>
+	<Slide id="workflow" title="The same steps in GitHub Actions" caption="Shortened to the lines that matter. Passwords and keys are kept in GitHub secrets." layout="side">
+		<CodeSteps code={workflow} steps={[
+			{ lines: [1, 2, 3], note: "The workflow runs on every push to staging." },
+			{ lines: [6, 7, 8], note: "The tests come first. A failure ends the workflow here." },
+			{ lines: [10, 11, 12, 13, 14], note: "The image is built and uploaded with the tag staging." },
+			{ lines: [16, 17], note: "The last step connects to the server and starts the new image." },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 4: Designing without a designer
+
+Each developer styled pages in their own way. One button was round and another square, and every new page started from zero.
+
+<Deck title="Part 4: Designing without a designer">
+	<Slide id="baseline" title="One page as the reference" caption="v0.dev generates interface drafts. shadcn/ui is a set of ready-made components.">
+		<Diagram code={baseline} title="The dashboard was drafted in v0.dev. New pages follow the dashboard and use shadcn/ui components before they are merged." />
+	</Slide>
+</Deck>
+
+## Results
+
+Merge conflicts became rare and small. Reviews got much faster, because the reviewer knew what a pull request was for before opening the code. New pages looked like parts of the same app.
+
+These are impressions, not measurements.
+
+Every rule here answers a problem we had already run into. Most of them are a check at one point: before a ticket joins a sprint, before a person reviews code, before a deployment.
+
+## Source
+
+This is a shorter version of [an article I wrote on Medium](https://medium.com/@juan.d.khusuma/team-workflow-b03d70fa66ad). The branches follow a model from wiki.ppl.cs.ui.ac.id.
