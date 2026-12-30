@@ -1,21 +1,22 @@
-import { ResolutionMark } from "../effects/ResolutionMark";
 import { Res } from "./Res";
 import { ThemeToggle } from "./ThemeToggle";
 
 export interface NavBarProps {
-	/** The name, drawn as the wordmark. */
+	/** The site's name, read out for the home link. */
 	name: string;
+	/** The short sign from the browser tab icon, always in Geist Pixel. */
+	sign: string;
 	items: { name: string; url: string }[];
 	/** Current pathname; child paths such as /blog/x keep /blog current. */
 	current: string;
 }
 
 /** Links rest in pixels and sharpen on hover; the current page stays sharp. */
-export function NavBar({ name, items, current }: NavBarProps) {
+export function NavBar({ name, sign, items, current }: NavBarProps) {
 	return (
 		<header className="nav">
-			<a className="nav-brand" href="/" aria-label={`${name}, home`} aria-current={current === "/" ? "page" : undefined}>
-				<ResolutionMark text={name} interactive={false} />
+			<a className="nav-brand" href="/" aria-label={`${sign} ${name}, home`} aria-current={current === "/" ? "page" : undefined}>
+				{sign}
 			</a>
 			<nav aria-label="Main">
 				{items.map((item) => (

@@ -53,7 +53,7 @@ const links = menu.filter((m) => m.url !== "/");
 	<body>
 		<div class="site">
 			<a class="skip" href="#main">Skip to content</a>
-			{!ownNav && <NavBar name={siteConfig.wordmark} items={links} current={Astro.url.pathname} />}
+			{!ownNav && <NavBar name={siteConfig.wordmark} sign={siteConfig.sign} items={links} current={Astro.url.pathname} />}
 			<main id="main" tabindex="-1"><slot /></main>
 			<Footer owner={siteConfig.wordmark} social={socialLinks}>
 				Let's build something amazing together. Looking for a software engineer who can turn ideas into scalable systems?

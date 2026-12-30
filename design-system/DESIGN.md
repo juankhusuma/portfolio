@@ -10,12 +10,14 @@ Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 | Element | Decision | Reason |
 | --- | --- | --- |
 | Wordmark | The name set in Geist, coarse blocks on the left resolving to smooth curves on the right | It is the idea in one glance, and it works with any name. |
+| Navigation sign | `{ j }`, the sign from the favicon, as plain text in Geist Pixel | The full name is already across the hero and footer; the small spot needs a small mark. |
+| Hero portrait | One-tone photo in ink to dim tomato behind all the text, dithered in small pixels. Slow noise opens and closes blocks around it. It stays still while the text scrolls over it | A person behind the name, quiet enough that the words lead and stay readable. |
 | Type | Geist Pixel and Geist, nothing else | One family in two resolutions, so a word can change from one to the other. |
 | Links and titles | Pixel at rest, smooth on hover, focus or when current | Attention sharpens. |
 | Images | Load as a mosaic and resolve when they enter the screen | Attention sharpens. |
 | Page change | Large blocks cover the page, then break into smaller ones until it is clear | The same move at page scale. |
 | Ink `#17171a` | Hero, footer, text | A neutral base stays quiet next to project images of any color. |
-| Tomato `#ff5b3a` | Wordmark, buttons on ink, one full panel | One loud color, used in large areas or not at all. Chosen by the owner from seven pairs. |
+| Tomato `#ff5b3a` | Wordmark, navigation sign, hero portrait, buttons on ink, one full panel | One loud color, used in large areas or not at all. Chosen by the owner from seven pairs. |
 | Copy | Taken word for word from the previous juandk.com | The owner asked for it; only layout and type changed. |
 | Two-column spine, 7 to 5 | Titles left, supporting text on the same right edge from hero to footer | The eye learns one line and follows it down the page. |
 | Eased wheel scroll (Lenis) | Mouse wheel only | Softens the jump between wheel steps; touch, keyboard and reduced motion stay native. |

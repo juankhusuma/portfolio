@@ -15,11 +15,12 @@ import Layout from "@/layouts/Layout.astro";
 import { getPosts, toPost } from "@/scripts/posts";
 
 const posts = (await getPosts()).slice(0, 3).map(toPost);
+const heroPhoto = { src: "/assets/juan-hero.webp", alt: "Juan, resting his chin on his hand", width: 780, height: 800, focus: { x: 0.49, y: 0.37, reach: 0.3 } };
 ---
 
 <Layout ownNav>
 	<section class="hero on-field" data-mark-zone>
-		<NavBar name={siteConfig.wordmark} items={menu.filter((m) => m.url !== "/")} current="/" />
+		<NavBar name={siteConfig.wordmark} sign={siteConfig.sign} items={menu.filter((m) => m.url !== "/")} current="/" />
 		<div class="hero-body">
 			<h1 class="hero-hi" data-reveal="rise">I build robust scalable systems</h1>
 			<div class="hero-intro">
@@ -28,7 +29,7 @@ const posts = (await getPosts()).slice(0, 3).map(toPost);
 				</p>
 				<div class="hero-actions">
 					<Button href="/works">View My Work</Button>
-					<HeroBlast client:load />
+					<HeroBlast photo={heroPhoto} client:load />
 				</div>
 			</div>
 			<div class="hero-mark"><ResolutionMark text={siteConfig.wordmark} maxHeight={0.42} /></div>

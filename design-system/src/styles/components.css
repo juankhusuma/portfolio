@@ -14,8 +14,7 @@
 .button-icon.button-text:hover { background: var(--fill); color: var(--on-fill); }
 
 .nav { display: flex; align-items: center; gap: var(--gap); padding: 15px var(--edge); }
-.nav-brand { display: flex; align-items: center; width: 108px; min-height: 48px; margin-right: auto; }
-.nav-brand canvas { max-height: 30px; }
+.nav-brand { display: flex; align-items: center; min-width: 48px; min-height: 48px; margin-right: auto; font: 400 30px/1 var(--font-pixel); white-space: pre; }
 .nav nav { display: flex; gap: clamp(15px, 2.4vw, 36px); }
 .nav nav a { display: flex; align-items: center; justify-content: center; min-width: 45px; min-height: 48px; font-size: 18px; }
 
@@ -101,7 +100,6 @@
 }
 @media (max-width: 640px) {
 	.nav { gap: 15px; padding-block: 9px; }
-	.nav-brand { width: 78px; }
 	.nav nav a { font-size: 16px; }
 	.index-row { grid-template-columns: 1fr; gap: 6px; }
 	.index-row > img { margin-bottom: 9px; }
@@ -113,5 +111,4 @@
 @media (max-width: 360px) {
 	.nav { gap: 9px; }
 	.nav nav { gap: 9px; }
-	.nav-brand { width: 66px; }
 }

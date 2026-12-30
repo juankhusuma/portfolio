@@ -14,7 +14,7 @@ export default meta;
 type Story = StoryObj;
 const full = { parameters: { layout: "fullscreen" } };
 
-export const Navigation: Story = { ...full, render: () => <NavBar name={name} items={nav} current="/works" /> };
+export const Navigation: Story = { ...full, render: () => <NavBar name={name} sign="{ j }" items={nav} current="/works" /> };
 export const Work: Story = { render: () => <div style={{ maxWidth: 640 }}><WorkCard work={workList[0]} /></div> };
 export const Index: Story = { render: () => <WorkIndex works={workList}><WorkPreview works={workList} /></WorkIndex> };
 export const ArticleRows: Story = { render: () => <PostRow post={post} /> };

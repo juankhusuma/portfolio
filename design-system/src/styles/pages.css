@@ -6,7 +6,13 @@
 .section { margin-top: var(--space); }
 
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: min(100svh, 1080px); overflow: hidden; }
-.hero-blast { position: absolute; inset: 0; z-index: -1; }
+/* Behind everything, and fixed to the window: the text scrolls over it. clip-path also clips fixed children. */
+.hero-bg { position: absolute; inset: 0; z-index: -1; clip-path: inset(0); pointer-events: none; }
+.hero-blast, .hero-photo { position: fixed; top: 0; left: 0; width: 100%; height: var(--hero-h, 100svh); }
+@media (prefers-reduced-motion: reduce) { .hero-blast, .hero-photo { position: absolute; } }
+.hero-photo canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+@media (scripting: none) { .hero-photo img { opacity: 0.35; } }
 .hero-body { display: grid; flex: 1; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr auto; gap: 48px var(--gap); padding: clamp(18px, 3vw, 42px) var(--edge) var(--edge); }
 .hero-mark { grid-column: 1 / -1; }
 .hero-hi { font: 400 clamp(45px, 6vw, 96px)/0.95 var(--font-pixel); letter-spacing: -0.03em; margin-left: -0.04em; max-width: 9em; }
@@ -14,7 +20,7 @@
 .hero-intro p { font-size: clamp(18px, 1.55vw, 22px); line-height: 1.45; text-wrap: pretty; }
 .hero-intro p + p { margin-top: 0.8em; color: var(--ink-2); }
 .hero-actions { display: flex; align-items: center; gap: 18px; margin-top: 30px; }
-.hero .mark { color: var(--mark); }
+.hero :is(.mark, .nav-brand) { color: var(--mark); }
 
 /* Title on the left, its description hung on the same last line at the right. */
 .title { display: grid; grid-template-columns: 7fr 5fr; align-items: end; gap: 24px var(--gap); margin-bottom: clamp(36px, 5vw, 78px); }

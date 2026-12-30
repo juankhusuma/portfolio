@@ -6,8 +6,10 @@ const github = "https://github.com/juankhusuma";
 const linkedin = "https://linkedin.com/in/juandk89";
 
 export const siteConfig = {
-	/** Drawn as the wordmark in the hero and the navigation. */
+	/** Drawn as the wordmark in the hero and the footer. */
 	wordmark: "juandk",
+	/** Same as the favicon; the home link in the navigation. */
+	sign: "{ j }",
 	name: "Juan",
 	fullName: "Juan Dharmananda Khusuma",
 	role: "Software Engineer",
