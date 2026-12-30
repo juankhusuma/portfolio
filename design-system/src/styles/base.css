@@ -21,9 +21,10 @@ body {
 .on-field {
 	--ink: var(--on-field); --ink-2: var(--field-ink-2); --line: var(--field-line); --focus: var(--field-accent);
 	--fill: var(--field-accent); --on-fill: var(--on-field-accent); --fill-hover: var(--on-field); --on-fill-hover: var(--field);
+	--paper: var(--field);
 	background: var(--field); color: var(--ink);
 }
-.on-mark { --ink: var(--on-mark); --ink-2: var(--mark-ink-2); --line: var(--mark-line); --focus: var(--mark-accent); background: var(--mark); color: var(--ink); }
+.on-mark { --ink: var(--on-mark); --ink-2: var(--mark-ink-2); --line: var(--mark-line); --focus: var(--mark-accent); --paper: var(--mark); background: var(--mark); color: var(--ink); }
 
 /* One word, two resolutions. Both faces share a grid cell, so nothing shifts.
    The pixel copy fades by opacity, not visibility: it carries the accessible name. */

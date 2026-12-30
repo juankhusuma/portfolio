@@ -1,6 +1,8 @@
 :root {
 	/* Ink and tomato. field: hero and footer. mark: wordmark, buttons on ink, the full panel. */
 	--page: #ffffff;
+	/* The ground under a component: the page, or the color of the section it sits in. */
+	--paper: var(--page);
 	--ink: #17171a;
 	--ink-2: #5d5d5f;
 	--line: #dfdfdf;
@@ -50,6 +52,7 @@
 
 .dark {
 	--page: #151518;
+	--paper: var(--page);
 	--ink: #f1f1f1;
 	--ink-2: #9d9d9f;
 	--line: #343436;

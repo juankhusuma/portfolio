@@ -1,0 +1,68 @@
+/* Diagrams: filled blocks joined by square lines. The block with attention sharpens, the packet is the one tomato thing. */
+.dg {
+	--dg-block: color-mix(in srgb, var(--ink) 13%, var(--paper));
+	--dg-wire: color-mix(in srgb, var(--ink) 52%, var(--paper));
+	--dg-packet: var(--mark);
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	color: var(--ink);
+}
+.on-mark .dg { --dg-packet: var(--ink); }
+.dg-view { position: relative; min-width: 0; }
+.dg-scene { display: block; max-width: 100%; height: auto; margin-inline: auto; overflow: visible; }
+.dg-tall { display: none; }
+
+.dg-line, .dg-live, .dg-life, .dg-rim { fill: none; stroke-width: 3; }
+.dg-life { stroke: var(--dg-block); }
+.dg-line { stroke: var(--dg-wire); }
+.dg-live { stroke: var(--dg-packet); stroke-width: 6; }
+.dg-head { fill: var(--dg-wire); }
+.dg-rim { stroke: var(--paper); }
+.dg-box { fill: var(--dg-block); }
+.dg-dot .dg-box { fill: var(--ink); }
+.dg-node text { fill: var(--ink); }
+.dg-pixel { font-family: var(--font-pixel); }
+.dg-smooth { font-family: var(--font-smooth); font-weight: 500; visibility: hidden; }
+.dg-label rect { fill: var(--paper); }
+.dg-label text { fill: var(--ink-2); font-family: var(--font-pixel); }
+
+.dg-node[data-active] .dg-box { fill: var(--ink); }
+.dg-node[data-active] text { fill: var(--paper); }
+.dg-node[data-active] .dg-pixel { visibility: hidden; }
+.dg-node[data-active] .dg-smooth { visibility: visible; }
+.dg-hole { fill: var(--paper); }
+.dg-link[data-state="active"] .dg-head { fill: var(--dg-packet); }
+.dg-link[data-state="passed"] .dg-line { stroke: var(--ink); }
+.dg-link[data-state="passed"] .dg-head { fill: var(--ink); }
+.dg-label:is([data-state="active"], [data-state="passed"]) text { fill: var(--ink); }
+
+.dg-packet { display: none; }
+.dg-packet rect { fill: var(--dg-packet); }
+.dg-tip { display: none; }
+.dg-steps { margin-top: 24px; counter-reset: step; }
+.dg-steps li { position: relative; padding: 9px 0 9px 42px; border-top: 1px solid var(--line); counter-increment: step; }
+.dg-steps li::before { content: counter(step); position: absolute; left: 0; font-family: var(--font-pixel); }
+
+/* From here on a player is running: one frame, a camera, and the steps told by the tip. */
+.dg[data-live] .dg-view { flex: 1; min-height: 0; overflow: hidden; }
+.dg[data-live] .dg-scene { position: absolute; left: 0; top: 0; max-width: none; margin: 0; transform-origin: 0 0; will-change: transform; }
+.dg[data-moving] .dg-packet { display: block; }
+.dg[data-moving] .dg-tip { display: block; }
+.dg-tip { position: absolute; left: 0; top: 0; z-index: 1; width: max-content; max-width: 270px; padding: 12px 15px; background: var(--ink); color: var(--paper); font-size: 16px; line-height: 1.4; text-wrap: pretty; pointer-events: none; }
+.dg[data-docked] .dg-view { padding-bottom: 114px; }
+.dg[data-docked] .dg-tip { top: auto; bottom: 0; width: 100%; max-width: none; min-height: 96px; }
+.dg[data-live] .dg-steps { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* A conversation is told message by message, so what comes next stays unsaid. */
+.dg[data-unfold] :is(.dg-link, .dg-label)[data-state="waiting"] { visibility: hidden; }
+.dg[data-live][data-controls] .dg-view { flex: none; height: clamp(360px, 54vw, 540px); }
+
+.dg-controls { display: none; gap: 6px; margin-top: 18px; }
+.dg[data-live] .dg-controls { display: flex; }
+.dg-controls [data-do="play"] .px-icon:last-child, .dg-controls [data-playing] .px-icon:first-child { display: none; }
+.dg-controls [data-playing] .px-icon:last-child { display: block; }
+
+@container (max-width: 639px) {
+	.dg-wide { display: none; }
+	.dg-tall { display: block; }
+}

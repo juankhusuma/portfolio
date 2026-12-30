@@ -23,6 +23,9 @@ Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 | Code blocks | Vesper theme, comments made opaque | Warm on ink like the palette; the stock comments fail WCAG AA. |
 | Pointer squares | Four squares follow one after another, then frame the link under the pointer | Shows what has attention. The system cursor stays. |
 | Scroll reveal | Headings uncover in blocks, text rises, images sharpen, once each | Three materials, three moves, one direction of travel: rough to sharp. |
+| Slides | A post can be told as a pinned deck. Scroll moves the story, then blocks wipe to the next slide | The page transition again, driven by the reader's hand. |
+| Diagrams | Filled blocks and square lines. The block with attention turns to ink and sharpens; a tomato packet carries the step | One rule for words, images and diagrams. |
+| Diagram tips | One short sentence per movement, always clear of the blocks | The movement shows what happens, the tip says why. |
 | White page | Room for project images | Their colors vary, so the page stays neutral. |
 | Square corners, no outlines, no shadows | Blocks are the only shape | A pixel is a square. |
 | Text-led index pages, image-led home | Rhythm changes with the job of the page | Home persuades, indexes help you find something. |
@@ -32,6 +35,28 @@ Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 The site in `../src` is the only place pages are built. It imports components, styles and effects from here through the `@ds` alias.
 Components render to static HTML. Effects in `src/effects` are plain TypeScript with no framework, and the site starts them in `../src/scripts/site.ts`.
 Only four components run React in the browser: HeroBlast, ExplorePanel, WorkPreview and LostTrail.
+
+## Diagrams and slides
+
+A diagram is Mermaid source. Two comments that Mermaid ignores carry the story, so the same source still renders on GitHub:
+
+```mermaid
+flowchart LR
+  user([Request]) --> cache{Cached?}
+  %% tip: Every request asks the cache first.
+  cache --> reply([Reply])
+  %% step user->cache: Lists steps by hand when the order differs, or an arrow is used twice.
+```
+
+- `<Diagram code title controls />` works in any post. It draws at build time and plays when it enters the screen.
+- `<Deck>` with `<Slide id title caption layout tone>` makes slides. A page may hold several decks with text between them; set `format: deck` in the post for that layout. A diagram inside a slide is moved by scroll and needs no controls.
+- `<CodeSteps code steps />` explains code a few lines at a time. Scroll moves through its steps like a diagram.
+- `<Compare title sides rows />` puts two options next to each other, one question per row.
+- `<Tape text at />` highlights characters in step with the diagram next to it.
+- `<Trace text steps code tree />` runs a parser or a generator in front of the reader. Each step names the text it takes, and the build stops if that text does not come next. Tomato is text being taken, ink is text only looked at. `tree` rows name the running parser first and the finished node after it; `mode="write"` lets the text appear instead.
+- Supported: `flowchart` and `graph` (LR, TD), `stateDiagram-v2`, `sequenceDiagram` with participants and messages. Subgraphs, notes, `loop` and `alt` stop the build with the line number.
+- Reduced motion and no script get a plain page: finished diagrams, each with its steps written out.
+- On a phone an LR graph runs down, the tip docks under it, and the view follows the packet.
 
 ## Moodboard
 

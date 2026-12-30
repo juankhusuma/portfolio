@@ -66,3 +66,33 @@
 	.reading { font-size: 18px; }
 	.reading pre { margin-inline: calc(var(--edge) * -1); padding: 18px var(--edge); font-size: 15px; }
 }
+
+/* A report: short text on the page's own columns, with full-width decks between. */
+.story { display: grid; grid-template-columns: var(--edge) minmax(0, 4fr) minmax(0, 8fr) var(--edge); column-gap: 0; }
+.story > * { grid-column: 3; max-width: 42rem; margin-left: var(--gap); font-size: 20px; line-height: 1.6; }
+.story > * + * { margin-top: 1.2em; }
+.story > h2 { grid-column: 2; max-width: none; margin: 0; font: 400 var(--t-title)/1.2 var(--font-pixel); text-wrap: balance; }
+.story > h2 + p { margin-top: 0; }
+/* A new part gets air above it; heading and text stay on one line. */
+.story > :not(.deck) + h2, .story > :not(.deck) + h2 + p { margin-top: clamp(48px, 6vw, 84px); }
+.story > .deck { grid-column: 1 / -1; max-width: none; margin: clamp(48px, 7vw, 96px) 0; font-size: inherit; line-height: inherit; }
+.story > * > a, .story li a { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.story > * > a:hover, .story li a:hover { text-decoration-thickness: 4px; }
+.story > * > code, .story li > code { padding: 0.1em 0.3em; background: var(--line); font: 0.88em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.story > ul > li { position: relative; padding-left: 27px; }
+.story > ul > li + li { margin-top: 0.5em; }
+.story > ul > li::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 9px; height: 9px; background: var(--mark); }
+
+/* The compiled counter, running. */
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; min-height: 96px; }
+.live button { min-width: 96px; min-height: 96px; padding: 0 24px; border: 0; border-radius: 0; background: var(--mark); color: var(--on-mark); font: 48px/1 var(--font-pixel); }
+.live button:hover { background: var(--ink); color: var(--paper); }
+.live p { max-width: 16em; font-size: 16px; line-height: 1.4; color: var(--ink-2); }
+
+@media (max-width: 960px) {
+	.story > *, .story > h2 { grid-column: 2 / 4; margin-left: 0; }
+	.story > h2 + p, .story > :not(.deck) + h2 + p { margin-top: 18px; }
+}
+@media (max-width: 640px) {
+	.story > * { font-size: 18px; }
+}

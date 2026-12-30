@@ -5,9 +5,15 @@ import type { Post } from "@ds/components";
 export const getPosts = async () =>
 	(await getCollection("post")).sort((a, b) => b.data.publishDate.valueOf() - a.data.publishDate.valueOf());
 
-/** At 200 words a minute, code included. */
-export const readingTime = (post: CollectionEntry<"post">) =>
-	Math.max(1, Math.round((post.body ?? "").split(/\s+/).length / 200));
+/** Diagram and code sources of a deck, which nobody reads as text. Only their tips count. */
+const withoutSources = (body: string) =>
+	body.replace(/^(?:import .*|export const [\s\S]*?^`;)$/gm, (source) => (source.match(/%% (?:tip|step).*/g) ?? []).join("\n"));
+
+/** At 200 words a minute. Code counts in an article. */
+export const readingTime = (post: CollectionEntry<"post">) => {
+	const body = post.body ?? "";
+	return Math.max(1, Math.round((post.data.format === "deck" ? withoutSources(body) : body).split(/\s+/).length / 200));
+};
 
 export const toPost = (post: CollectionEntry<"post">): Post => ({
 	title: post.data.title,

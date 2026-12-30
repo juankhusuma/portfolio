@@ -4,4 +4,6 @@
 @import "./base.css";
 @import "./components.css";
 @import "./pages.css";
+@import "./diagram.css";
+@import "./deck.css";
 @import "./motion.css";

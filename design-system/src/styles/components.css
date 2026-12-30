@@ -58,7 +58,9 @@
 .explore li:last-child { border-bottom: 1px solid var(--line); }
 .explore li .px-icon { grid-row: span 2; }
 .explore h3 { font: var(--t-title)/1.2 var(--font-pixel); }
-.explore li p { color: var(--ink-2); }
+/* The blocks stop where the reading starts: the list sits on plain tomato, out to the panel's edge. */
+.explore-body > ul { position: relative; isolation: isolate; }
+.explore-body > ul::before { content: ""; position: absolute; z-index: -1; inset: -100vmax -100vmax -100vmax -24px; background: var(--mark); }
 
 .timeline > li { display: grid; grid-template-columns: 1fr 2fr; gap: var(--gap); padding: 24px 0; border-top: 1px solid var(--line); }
 .timeline h3 { font-size: var(--t-title); line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; }
@@ -92,6 +94,7 @@
 
 @media (max-width: 960px) {
 	.explore-body, .footer-row { grid-template-columns: 1fr; }
+	.explore-body > ul::before { inset: -18px -100vmax -100vmax; }
 	.index { grid-template-columns: 1fr; }
 	.index-preview { display: none; }
 	.index-row > img { display: block; grid-column: 1 / -1; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; }

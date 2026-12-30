@@ -1,0 +1,666 @@
+---
+title: "FunML: From Source Text to a Working Interface"
+description: "A report on FunML, a small markup language for user interfaces: a parser built on a monad, a compiler in Haskell, and a reactive runtime."
+publishDate: 2025-12-04
+tags: ["Haskell", "Functional Programming", "Compiler", "Case Study"]
+img: "/assets/projects/fml.jpg"
+img_alt: "Code on screen representing functional programming"
+format: deck
+---
+
+import { Compare } from "@ds/deck/Compare";
+import { CodeSteps, Deck, Slide, Tape } from "@ds/deck/Deck";
+import { Trace } from "@ds/deck/Trace";
+import { Diagram } from "@ds/diagram/Diagram";
+
+export const source = `
+Counter => (
+  button
+    onclick=[() => setCount(count() + 1)]
+    $ [() => count()]
+)
+`;
+
+export const pipeline = `
+flowchart LR
+  source(["FunML"]) --> parser[parser]
+  %% tip: The parser reads the text. Parts 1 to 3 show how it is built and what it does.
+  parser --> tree["syntax tree"]
+  %% tip: Its result is a tree that describes the component.
+  tree --> transpiler[transpiler]
+  %% tip: The transpiler visits every node of the tree, as part 4 shows.
+  transpiler --> js["JavaScript"]
+  %% tip: It writes the JavaScript for each node.
+  js --> runtime[runtime]
+  %% tip: In the browser, the JavaScript calls the runtime, covered in part 6.
+  runtime --> page(["page"])
+  %% tip: The runtime creates the button and updates it after a click.
+`;
+
+export const steps = `
+toNumber  "8080"   -- Right 8080
+toNumber  "80x0"   -- Left "not a number"
+
+checkPort 8080     -- Right 8080
+checkPort 99999    -- Left "out of range"
+`;
+
+export const byHand = `
+readPort text =
+  case toNumber text of
+    Left e  -> Left e
+    Right n -> checkPort n
+`;
+
+export const eitherBind = `
+Left e  >>= f = Left e
+Right a >>= f = f a
+
+readPort text = toNumber text >>= checkPort
+`;
+
+export const run = `
+flowchart LR
+  text(["text"]) --> num[toNumber]
+  num -->|Right| port[checkPort]
+  num -->|Left| stop(["error"])
+  port -->|Right| ok(["port"])
+  %% step text->num: The first text is "8080".
+  %% step num->port: toNumber returns Right 8080. Bind takes the 8080 out and gives it to checkPort.
+  %% step port->ok: checkPort accepts the number, so the result is Right 8080.
+  %% step text->num: The second text is "80x0".
+  %% step num->stop: toNumber returns Left. Bind returns that error and never calls checkPort.
+`;
+
+export const monad = `
+pure  :: a -> m a
+(>>=) :: m a -> (a -> m b) -> m b
+`;
+
+export const doCode = `
+readPort text = do
+  n <- toNumber text
+  checkPort n
+`;
+
+export const parserType = `
+newtype Parser a = Parser
+  { runParser :: (String, Position)
+              -> (String, Position, Either ParseError a) }
+`;
+
+export const satisfy = `
+satisfyCond test = Parser $ \\s -> case s of
+  (x : xs) | test x -> (xs, Right x)
+  _                 -> (s, Left "unexpected character")
+`;
+
+export const bindCode = `
+pa >>= f = Parser $ \\(s, pos) -> case runParser pa (s, pos) of
+  (s', pos', Right a) -> runParser (f a) (s', pos')
+  (s', pos', Left e) -> (s', pos', Left e)
+`;
+
+export const orCode = `
+p1 <|> p2 = Parser $ \\(s, pos) ->
+  case runParser p1 (s, pos) of
+    res@(_, _, Right _) -> res
+    (s', pos', Left err)
+      | s' == s -> runParser p2 (s, pos)
+      | otherwise -> (s', pos', Left err)
+`;
+
+export const repeat = `
+zeroOrMore p = oneOrMore p <|> pure []
+oneOrMore  p = liftA2 (:) p (zeroOrMore p)
+`;
+
+export const identifier = `
+identifier = do
+  first <- satisfyCond isLetter
+  rest  <- zeroOrMore (satisfyCond isLetterOrDigit)
+  return (first : rest)
+`;
+
+export const operator = `
+operator c = do
+  whitespaces
+  _ <- keyword c
+  whitespaces
+  return ()
+`;
+
+export const layers = `
+flowchart LR
+  one[satisfyCond] --> two[identifier]
+  %% tip: satisfyCond reads one character. Repeating it reads a name.
+  two --> three[element]
+  %% tip: An element is a name followed by attributes and children.
+  three --> four[component]
+  %% tip: A component is a name, an arrow, and elements in parentheses.
+  four --> five[fml]
+  %% tip: A file is any number of components.
+`;
+
+export const either = `
+flowchart LR
+  input(["button onclick= ..."]) --> child{childElement}
+  child --> literal
+  child --> expression
+  child --> ifBlock
+  child --> listComprehension
+  child --> element
+  %% step input->child: The parser is inside the parentheses, and the next text is "button".
+  %% step child->literal: A literal starts with a quote, so this one fails.
+  %% step child->expression: An expression starts with [, so this fails too.
+  %% step child->ifBlock: An if block starts with @if.
+  %% step child->listComprehension: A list comprehension starts with @[.
+  %% step child->element: The last option looks at the first letter. It is lowercase, so this is an HTML element. A capital would mean a component.
+`;
+
+export const brackets = `
+stateDiagram-v2
+  direction LR
+  one : level 1
+  two : level 2
+  [*] --> one: [
+  %% tip: The first bracket opens a JavaScript expression.
+  one --> two: [
+  %% tip: A second bracket opens inside it, so the level goes up to 2.
+  two --> one: ]
+  %% tip: This closes the inner bracket. The first version of the parser wrongly stopped here.
+  one --> [*]: ]
+  %% tip: The level is back to 0, so the expression is complete.
+`;
+
+export const transpile = `
+transpileElement (FMLLiteral txt) = show txt
+transpileElement (FMLExpression expr) = expr
+transpileElement (FMLElement tag attrs children) =
+  "f(" ++ show tag ++ "," ++ transpileAttributes attrs
+    ++ transpileChildren children ++ ")"
+`;
+
+export const output = `
+function Counter() {
+  return f("button",
+    {"onclick": () => setCount(count() + 1)},
+    () => count());
+}
+`;
+
+export const updateByHand = `
+let items = 0;
+
+button.onclick = () => {
+  items = items + 1;
+  text.textContent = "Items: " + items;
+  badge.textContent = items;
+};
+`;
+
+export const rebuild = `
+const view = (items) =>
+  f("div", {},
+    f("h1", {}, "Shop"),
+    f("p", {}, "Items: " + items),
+    f("button", {}, "Add"));
+
+root.replaceChildren(view(1));
+`;
+
+export const vdom = `
+flowchart LR
+  change(["items = 1"]) --> view["view()"]
+  %% tip: After a change, the view function runs again.
+  view --> next["new tree"]
+  %% tip: It returns plain objects that describe the page. They are cheaper to create than real elements.
+  next --> diff{compare}
+  %% tip: The new tree is compared with the tree from the previous run.
+  diff --> page(["page"])
+  %% tip: Only the differences are applied to the real page, so the other elements stay as they are.
+`;
+
+export const nextTree = `
+f("div", {},
+  f("h1", {}, "Shop"),
+  f("p", {}, "Items: 1"),
+  f("button", {}, "Add"))
+`;
+
+export const signalUse = `
+const [items, setItems] = createSignal(0);
+
+effect(() => console.log(items()));
+// logs 0
+
+setItems(1);
+// logs 1
+`;
+
+export const signalView = `
+f("div", {},
+  f("h1", {}, "Shop"),
+  f("p", {}, () => "Items: " + items()),
+  f("button", {}, "Add"))
+`;
+
+export const twoVersions = `
+// with a virtual DOM
+return { tag, props, children };
+
+// with signals only
+const element = document.createElement(tagName);
+`;
+
+export const signalCode = `
+function createSignal(initial) {
+  let value = initial;
+  const subs = new Set();
+
+  const get = () => {
+    if (currentTracker) subs.add(currentTracker);
+    return value;
+  };
+  const set = (next) => {
+    if (Object.is(next, value)) return;
+    value = next;
+    for (const s of subs) schedule(s);
+  };
+  return [get, set];
+}
+`;
+
+export const build = `
+flowchart LR
+  call{f} -->|tag| node["createElement"]
+  %% tip: f creates a real button element straight away, without a virtual DOM.
+  call -->|onclick| listen["addEventListener"]
+  %% tip: Attributes that start with "on" become event listeners.
+  call -->|function child| effect["effect"]
+  %% tip: A function child may give a new value later, so it runs inside an effect.
+`;
+
+export const read = `
+sequenceDiagram
+  participant effect
+  participant count
+  participant page
+  effect->>effect: currentTracker = me
+  %% tip: Before it runs, the effect stores itself in currentTracker.
+  effect->>count: count()
+  %% tip: It then runs the function, which reads the signal.
+  count->>count: subscribers.add
+  %% tip: The signal finds the effect there and adds it to its subscribers.
+  count-->>effect: 0
+  %% tip: The signal returns its value.
+  effect->>page: text "0"
+  %% tip: The effect writes the value to the page.
+`;
+
+export const write = `
+sequenceDiagram
+  participant button
+  participant count
+  participant queue
+  participant effect
+  participant page
+  button->>count: setCount(1)
+  %% tip: A click stores a new value.
+  count->>queue: schedule
+  %% tip: If the value is different, the signal adds its subscribers to a queue.
+  queue->>effect: run
+  %% tip: The queue is a set, so an effect runs once even after several changes in a row.
+  effect->>page: text "1"
+  %% tip: The effect writes the new text to the page.
+`;
+
+export const limits = `
+// @if ready() then (p $ "Go") @end if
+(() => {
+  if (ready()) {
+    return f("p",{},"Go");
+  }
+})()
+
+// @[li $ [t], t <- todos()]
+() => todos().map(t => f("li",{},t))
+`;
+
+## Summary
+
+FunML is a small markup language for user interfaces. A compiler written in Haskell turns it into JavaScript, and a runtime written in TypeScript keeps the result up to date in the browser. It was a group project for the Functional Programming course at Universitas Indonesia, built from October to December 2025.
+
+This report follows one component, a counter, from its source text to a working button. Parts 1 and 2 introduce monads and parser combinators, which the compiler in parts 3 and 4 is built on. Part 5 compares ways to keep a page up to date, as background for the runtime in part 6. Scroll or use the arrow keys to move through the slides.
+
+I worked on the compiler, covered in parts 1 to 4. The runtime in part 6 is the work of my teammates [Maurice Yang](https://maurice-yang.netlify.app/) and [Belati Jagad](https://belatijagad.github.io).
+
+<Deck title="From source to page">
+	<Slide id="button" title="A counter written in FunML" caption="Browsers cannot run this code directly. The button shown with it is the same component after compiling." layout="side" tone="field">
+		<CodeSteps code={source} steps={[]} />
+		<div class="live" role="group" aria-label="The compiled counter" data-funml-counter><p>This is the compiler output, running on the FunML runtime.</p></div>
+	</Slide>
+	<Slide id="pipeline" title="From source to page" caption="The counter goes through these steps. The first three run once, when it is compiled.">
+		<Diagram code={pipeline} title="FunML goes through a parser, a syntax tree, a transpiler, JavaScript and the runtime, and ends as a page." />
+	</Slide>
+</Deck>
+
+## Part 1: Monads
+
+A monad is a way to chain steps when each step returns more than a plain value. This part uses an example outside FunML: reading a port number from a text, where every step can fail.
+
+<Deck title="Part 1: Monads">
+	<Slide id="steps" title="Two steps that can fail" caption="Both functions return an Either, which is Right with a value or Left with an error." layout="side">
+		<CodeSteps code={steps} steps={[
+			{ lines: [1, 2], note: "toNumber turns a text into a number, or explains why it could not." },
+			{ lines: [4, 5], note: "checkPort takes a number and checks that it is a valid port." },
+		]} />
+	</Slide>
+	<Slide id="manual" title="Chaining them by hand" caption="checkPort needs a plain number, but toNumber returns one wrapped in an Either. Something has to unwrap it." layout="side">
+		<CodeSteps code={byHand} steps={[
+			{ lines: [3], note: "If the first step failed, return its error." },
+			{ lines: [4], note: "If it succeeded, take the number out and give it to the next step." },
+			{ lines: [2, 3, 4], note: "Every extra step needs another case like this one." },
+		]} />
+	</Slide>
+	<Slide id="either-bind" title="Moving the case into bind" caption="The operator >>= is called bind. It holds the unwrapping code, so the steps do not repeat it." layout="side">
+		<CodeSteps code={eitherBind} steps={[
+			{ lines: [1], note: "An error stays an error, and the next step f is not called." },
+			{ lines: [2], note: "A value is taken out of Right and passed to the next step." },
+			{ lines: [4], note: "The two steps can now be written one after the other." },
+		]} />
+	</Slide>
+	<Slide id="run" title="One success and one failure" caption="The same chain runs twice, with a valid text and then an invalid one." tone="field">
+		<Diagram code={run} title="A valid text passes through toNumber and checkPort. An invalid text stops at toNumber with an error." />
+	</Slide>
+	<Slide id="monad" title="What makes it a monad" caption="A type m is a monad if it has these two functions and they follow the monad laws." layout="side">
+		<CodeSteps code={monad} steps={[
+			{ lines: [1], note: "pure wraps a plain value. For Either, that is Right." },
+			{ lines: [2], note: "Bind takes a wrapped value and a step that needs a plain one, and returns the result of that step." },
+			{ lines: [1, 2], note: "Each monad decides what bind does between two steps. Either stops at the first error. A parser also passes on the text that is left." },
+		]} />
+	</Slide>
+	<Slide id="do" title="The same chain in do notation" caption="Haskell has a shorter way to write bind, and the parsers in the next part use it." layout="side">
+		<CodeSteps code={doCode} steps={[
+			{ lines: [2], note: "The arrow names the value inside the result of toNumber." },
+			{ lines: [3], note: "This line only runs if the one above succeeded. Haskell turns both into a call to >>=." },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 2: Parser combinators
+
+A parser turns text into structured data. With parser combinators, large parsers are made by combining small ones, starting with a parser that reads a single character.
+
+In the slides, orange marks the text a parser takes. Black or white marks text it only looks at, and grey text has not been read yet.
+
+<Deck title="Part 2: Parser combinators">
+	<Slide id="take" title="What a parser is" caption="In this project, a parser is a function in a wrapper." layout="side">
+		<CodeSteps code={parserType} steps={[
+			{ lines: [2], note: "It receives the text to read, and the position in the file for error messages." },
+			{ lines: [3], note: "It returns the text that is left, the new position, and an Either with the error or the value." },
+		]} />
+	</Slide>
+	<Slide id="char" title="Reading one character" caption="satisfyCond takes a character if it passes a test. The code here leaves out positions and full error messages." layout="side">
+		<Trace text="Counter => (" size="tape" code={satisfy} steps={[
+			{ take: "C", lines: [2], name: "satisfyCond isLetter", note: "C is a letter. The parser returns it, together with the rest of the text." },
+			{ look: "o", lines: [3], name: "satisfyCond (== '=')", note: "This parser wants an equals sign and finds o. It fails and leaves the text as it was." },
+		]} />
+	</Slide>
+	<Slide id="bind" title="Bind for parsers" caption="A parser is a monad too. Its bind does the same as the one for Either, and also passes on the remaining text." layout="side">
+		<CodeSteps code={bindCode} steps={[
+			{ lines: [1], note: "Run the first parser." },
+			{ lines: [2], note: "If it succeeds, run the next parser on s', the text that is left." },
+			{ lines: [3], note: "If it fails, stop and return the error." },
+		]} />
+	</Slide>
+	<Slide id="or" title="Trying another parser" caption="Bind runs one parser after another. The operator <|> runs a second parser if the first one fails." layout="side">
+		<Trace text="[() => count()]" code={orCode} steps={[
+			{ look: "[", lines: [2], name: "literal", note: "A literal starts with a quote. This text starts with a bracket, so literal fails." },
+			{ take: "[() => count()]", lines: [5], name: "expression", note: "literal consumed nothing, so the second parser gets the same text, and it matches." },
+			{ lines: [6], note: "If literal had failed partway through, for example at a missing closing quote, its error would be returned instead." },
+		]} />
+	</Slide>
+	<Slide id="repeat" title="Repeating a parser" caption="zeroOrMore runs a parser until it fails and collects the results in a list. Here p reads one letter or digit." layout="side">
+		<Trace text="Counter => (" done="C" size="tape" code={repeat} steps={[
+			{ take: "o", lines: [2], name: "p", note: "The first run reads o. Then zeroOrMore starts again on the rest." },
+			{ take: "u", lines: [2], name: "p", note: "The second run reads u." },
+			{ take: "nter", lines: [2], name: "p", note: "Four more runs read n, t, e and r." },
+			{ look: " ", lines: [1], name: "p", note: "A space is not a letter, so p fails. pure [] ends the list, and the result is \"ounter\"." },
+		]} />
+	</Slide>
+	<Slide id="identifier" title="Reading a name" caption="identifier joins the two previous parsers. The real tests also accept an underscore." layout="side">
+		<Trace text="Counter => (" size="tape" code={identifier} steps={[
+			{ take: "C", lines: [2], note: "A name has to start with a letter." },
+			{ take: "ounter", lines: [3], note: "After that, it can have any number of letters and digits." },
+			{ lines: [4], note: "The parts are joined, and identifier returns \"Counter\"." },
+		]} />
+	</Slide>
+	<Slide id="operator" title="Reading a symbol" caption="operator reads a fixed text and the white space around it, so the other parsers rarely deal with spaces." layout="side">
+		<Trace text="Counter => (" done="Counter" size="tape" code={operator} steps={[
+			{ take: " ", lines: [2], name: "operator \"=>\"", note: "The space before the arrow is skipped." },
+			{ take: "=>", lines: [3], name: "operator \"=>\"", note: "keyword matches the two characters of the arrow." },
+			{ take: " ", lines: [4], name: "operator \"=>\"", note: "The space after it is skipped too. The next parser starts at the parenthesis." },
+		]} />
+	</Slide>
+	<Slide id="layers" title="From a character to a file" caption="Functions that combine parsers into new parsers are called parser combinators. The whole FunML grammar is built this way.">
+		<Diagram code={layers} title="Parsers build on each other, from a single character up to a whole file." />
+	</Slide>
+</Deck>
+
+## Part 3: From FunML to a tree
+
+This part runs those parsers on the counter. Each one returns a piece of the abstract syntax tree (AST), which describes the component without its punctuation and spacing. The compiler has no separate lexer, so the parsers read characters and build the tree directly.
+
+<Deck title="Part 3: From FunML to a tree">
+	<Slide id="syntax" title="The parts of a component" caption="The counter uses most of the basic syntax." layout="side">
+		<CodeSteps code={source} steps={[
+			{ lines: [1, 5], note: "A component has a name, an arrow, and its content in parentheses." },
+			{ lines: [2], note: "The content is an HTML element, here a button." },
+			{ lines: [3], note: "An attribute has a name and a value. Square brackets mean that the value is JavaScript." },
+			{ lines: [4], note: "The dollar sign puts a child inside the element. This child is JavaScript too." },
+		]} />
+	</Slide>
+	<Slide id="match-component" title="Matching the component" caption="A grey row is a parser that is still running. It becomes a tree node when the parser returns." layout="side">
+		<Trace text={source} tree={[
+			{ depth: 0, parser: "component", node: "FMLComponent \"Counter\"", open: 1 },
+		]} steps={[
+			{ take: "Counter", name: "identifier", note: "component starts with a name. It keeps \"Counter\" for its node." },
+			{ take: "=>", name: "operator \"=>\"", note: "The arrow has to be there, but it is not stored in the tree." },
+			{ take: "(", name: "lparen", note: "The parenthesis opens the content. Next, component needs a child." },
+		]} />
+	</Slide>
+	<Slide id="either" title="Choosing a parser for the child" caption="childElement tries its options in order, joined by <|>." layout="side">
+		<Diagram code={either} title="The childElement parser tries literal, expression, ifBlock and listComprehension, and succeeds with element." />
+	</Slide>
+	<Slide id="match-element" title="Matching the button and its attribute" caption="element runs inside component, and propAttribute runs inside element." layout="side">
+		<Trace text={source} done={"Counter => ("} tree={[
+			{ depth: 0, parser: "component", node: "FMLComponent \"Counter\"", open: 0 },
+			{ depth: 1, parser: "element", node: "FMLElement \"button\"", open: 1 },
+			{ depth: 2, parser: "propAttribute", node: "Attribute \"onclick\" (ExpressionValue \"() => setCount(count() + 1)\")", open: 2, built: 5 },
+		]} steps={[
+			{ take: "button", name: "identifier", note: "element reads its tag with the same parser that read \"Counter\"." },
+			{ take: "onclick", name: "identifier", note: "It then looks for attributes. propAttribute reads the name." },
+			{ take: "=", name: "operator \"=\"", note: "An equals sign separates the name from the value." },
+			{ take: "[", name: "char '['", note: "A bracket instead of a quote means that the value is JavaScript." },
+			{ take: "() => setCount(count() + 1)]", name: "balancedBracketContent", note: "Everything up to the matching bracket is kept as text. The attribute is complete, so its node is returned." },
+		]} />
+	</Slide>
+	<Slide id="brackets" title="Finding the closing bracket" caption="FunML puts JavaScript in brackets, and JavaScript uses brackets too. The parser calls itself for each nested pair and keeps track of the level.">
+		<Tape text="[items[0]]" at={{ 0: 1, 6: 2, 8: 3, 9: 4 }} />
+		<Diagram code={brackets} title="Bracket depth going up to two and back to zero while the parser reads." />
+	</Slide>
+	<Slide id="match-child" title="Matching the child and closing the tree" caption="Inner nodes are finished first. The component is the last parser to return." layout="side">
+		<Trace text={source} done={"Counter => (\n  button\n    onclick=[() => setCount(count() + 1)]"} tree={[
+			{ depth: 0, parser: "component", node: "FMLComponent \"Counter\"", open: 0, built: 4 },
+			{ depth: 1, parser: "element", node: "FMLElement \"button\"", open: 0, built: 3 },
+			{ depth: 2, node: "Attribute \"onclick\" (ExpressionValue \"() => setCount(count() + 1)\")" },
+			{ depth: 2, parser: "expression", node: "FMLExpression \"() => count()\"", open: 1, built: 2 },
+		]} steps={[
+			{ take: "$", name: "operator \"$\"", note: "The dollar sign announces a child, so childElement runs again." },
+			{ take: "[() => count()]", name: "expression", note: "This time the second option matches. The JavaScript is kept as text in an FMLExpression." },
+			{ look: ")", name: "element", note: "A parenthesis cannot start another child. element returns the button with its attribute and child." },
+			{ take: ")", name: "rparen", note: "The content is closed, and component returns the finished tree." },
+		]} />
+	</Slide>
+</Deck>
+
+## Part 4: From the tree to JavaScript
+
+The transpiler walks the tree and returns JavaScript as text. It never looks at the FunML source again, because everything it needs is in the nodes.
+
+<Deck title="Part 4: From the tree to JavaScript">
+	<Slide id="functions" title="One rule per kind of node" caption="transpileElement picks a rule by the kind of node it gets. These are three of its six rules." layout="side">
+		<CodeSteps code={transpile} steps={[
+			{ lines: [1], note: "A literal becomes a quoted string." },
+			{ lines: [2], note: "An expression already contains JavaScript, so it is returned as it is." },
+			{ lines: [3, 4, 5], note: "An element becomes a call to f, a function in the runtime. Its attributes and children are transpiled first, and their results go inside the call." },
+			{ lines: [5], note: "transpileChildren calls transpileElement for each child. This is how the function moves down the tree." },
+		]} />
+	</Slide>
+	<Slide id="traverse" title="Walking the tree" caption="The output is shown in reading order, with line breaks added. Each function returns its text to the one that called it." layout="side" tone="field">
+		<Trace mode="write" text={output} tree={[
+			{ depth: 0, node: "FMLComponent \"Counter\"", at: [1, 6] },
+			{ depth: 1, node: "FMLElement \"button\"", at: [2, 5] },
+			{ depth: 2, node: "Attribute \"onclick\"", at: [3] },
+			{ depth: 2, node: "FMLExpression \"() => count()\"", at: [4] },
+		]} steps={[
+			{ take: "function Counter() {\n  return", name: "transpileComponent", note: "The walk starts at the root. A component becomes a function with the same name." },
+			{ take: "f(\"button\",", name: "transpileElement", note: "It moves down to the button, which becomes a call to f." },
+			{ take: "{\"onclick\": () => setCount(count() + 1)}", name: "transpileAttributes", note: "The attributes become an object. The JavaScript inside is copied without changes." },
+			{ take: ",\n    () => count()", name: "transpileElement", note: "The child is an expression, so its text is copied too." },
+			{ take: ")", name: "transpileElement", note: "The button has no more children. The walk goes back up, and the call to f is closed." },
+			{ take: ";\n}", name: "transpileComponent", note: "Back at the root, the function is closed and the output is complete." },
+		]} />
+	</Slide>
+	<Slide id="output" title="The compiled counter" caption="This is the full output for the counter. The button is running it." layout="side">
+		<CodeSteps code={output} steps={[]} />
+		<div class="live" role="group" aria-label="The compiled counter" data-funml-counter><p>This is the compiler output, running on the FunML runtime.</p></div>
+	</Slide>
+</Deck>
+
+## Part 5: Virtual DOM and signals
+
+A page has to change when its data changes. Frameworks differ in how they find out which part of the page to change. This part compares two common answers, the virtual DOM and signals, using a small shop page.
+
+<Deck title="Part 5: Virtual DOM and signals">
+	<Slide id="by-hand" title="Updating a page by hand" caption="The number of items is stored in a variable, and the page shows copies of it." layout="side">
+		<CodeSteps code={updateByHand} steps={[
+			{ lines: [4], note: "A click changes the variable. The page still shows the old number." },
+			{ lines: [5, 6], note: "Each place that shows the number has to be updated separately. If one is forgotten, the page shows an old value." },
+		]} />
+	</Slide>
+	<Slide id="rebuild" title="Rebuilding the whole page" caption="A simple way to avoid old values is to describe the page as a function of its data." layout="side">
+		<CodeSteps code={rebuild} steps={[
+			{ lines: [1, 2, 3, 4, 5], note: "view takes the data and returns the page that belongs to it." },
+			{ lines: [7], note: "After a change, view runs again and its result replaces the old page, so every number is right." },
+			{ lines: [7], note: "All elements are new, even the ones that look the same. A text field would lose its focus and what was typed in it." },
+		]} />
+	</Slide>
+	<Slide id="vdom" title="The virtual DOM" caption="The view still runs in full, but it returns a description of the page instead of real elements. React works this way.">
+		<Diagram code={vdom} title="A change runs the view, which returns a new tree. The tree is compared with the old one, and the differences go to the page." />
+	</Slide>
+	<Slide id="diff" title="Comparing two trees" caption="The code is the new tree, and the blocks are the page. The number of items went from 0 to 1." layout="side">
+		<Trace text={nextTree} treeLabel="The page" tree={[
+			{ depth: 0, node: "div", at: [1] },
+			{ depth: 1, node: "h1 \"Shop\"", at: [2] },
+			{ depth: 1, parser: "p \"Items: 0\"", node: "p \"Items: 1\"", open: 0, built: 3 },
+			{ depth: 1, node: "button \"Add\"", at: [4] },
+		]} steps={[
+			{ take: "f(\"div\", {},", note: "Both trees start with a div, so the element is kept." },
+			{ take: "f(\"h1\", {}, \"Shop\"),", note: "The heading is the same. Nothing changes on the page." },
+			{ take: "f(\"p\", {}, \"Items: 1\"),", note: "The text is different, so it is updated on the page." },
+			{ take: "f(\"button\", {}, \"Add\"))", note: "The button is the same. Four nodes were compared to find one change." },
+		]} />
+	</Slide>
+	<Slide id="signal" title="Signals" caption="Signals work like a spreadsheet: when a cell changes, the formulas that use it are calculated again." layout="side">
+		<CodeSteps code={signalUse} steps={[
+			{ lines: [1], note: "A signal is a value with two functions, one to read it and one to change it." },
+			{ lines: [3, 4], note: "An effect runs a function and remembers which signals it read. Here, that is items." },
+			{ lines: [6, 7], note: "Changing the signal runs the effect again, because it read items before." },
+		]} />
+	</Slide>
+	<Slide id="signal-update" title="The same change with signals" caption="The view runs once. The part that can change is a function, and it runs inside an effect." layout="side">
+		<Trace text="setItems(1)" code={signalView} treeLabel="The page" tree={[
+			{ depth: 0, node: "div" },
+			{ depth: 1, node: "h1 \"Shop\"" },
+			{ depth: 1, parser: "p \"Items: 0\"", node: "p \"Items: 1\"", open: 0, built: 3 },
+			{ depth: 1, node: "button \"Add\"" },
+		]} steps={[
+			{ take: "setItems(1)", note: "The signal stores the new value. It already knows which effect read it." },
+			{ lines: [3], note: "Only the function in that effect runs again. It returns \"Items: 1\"." },
+			{ lines: [3], note: "The new text goes into the paragraph. The other three nodes are not looked at." },
+		]} />
+	</Slide>
+	<Slide id="compare" title="How they compare" caption="Both update only what changed on the page. They differ in how they find it." layout="side">
+		<Compare title="Virtual DOM and signals compared" sides={["Virtual DOM", "Signals"]} rows={[
+			{ about: "What runs after a change", cells: ["The component, and usually the ones inside it", "The functions that read the value"] },
+			{ about: "How the change is found", cells: ["By comparing the new tree with the old one", "From the list of readers each signal keeps"] },
+			{ about: "What it costs", cells: ["More work as the tree grows", "Lists of readers that have to be kept and cleaned up"] },
+			{ about: "What the author has to know", cells: ["Values can be used directly", "A value read outside a function does not update"] },
+			{ about: "Used by", cells: ["React, Preact", "Solid"] },
+		]} />
+	</Slide>
+	<Slide id="two-versions" title="FunML tried both" caption="An earlier version of the runtime compared trees. The final version uses only signals." layout="side" tone="field">
+		<CodeSteps code={twoVersions} steps={[
+			{ lines: [1, 2], note: "The earlier f returned an object, and a renderer compared it with the previous one. Only the parts written as functions used signals." },
+			{ lines: [4, 5], note: "The final f creates the real element. There is no second tree, and all later updates come from signals." },
+			{ lines: [4, 5], note: "The project's README names the benefit: only the parts that depend on a signal run again." },
+		]} />
+	</Slide>
+</Deck>
+
+There are other approaches. AngularJS checked all watched values after every event, and the Svelte compiler, up to version 4, generated the update code for each assignment. Some frameworks also combine them: Vue tracks readers like signals do, and then compares virtual trees inside each component.
+
+## Part 6: The FunML runtime
+
+The compiled code calls a function named `f`, which belongs to the runtime. The runtime, written by Maurice Yang and Belati Jagad, turns those calls into page elements and updates them when data changes.
+
+<Deck title="Part 6: The FunML runtime">
+	<Slide id="build" title="How f creates an element" caption="f handles the tag, the attributes and the children in different ways.">
+		<Diagram code={build} title="The function f creates an element, adds listeners, and wraps function children in effects." />
+	</Slide>
+	<Slide id="signal-code" title="Inside createSignal" caption="Types, and the option to pass a function to set, are left out." layout="side">
+		<CodeSteps code={signalCode} steps={[
+			{ lines: [2, 3], note: "A signal holds its value and a set of subscribers, which are the effects that read it." },
+			{ lines: [6], note: "currentTracker is the effect that is running now. If there is one, reading the signal adds it to the set." },
+			{ lines: [10], note: "Setting the same value again does nothing." },
+			{ lines: [11, 12], note: "A new value is stored, and every subscriber is scheduled to run again." },
+		]} />
+	</Slide>
+	<Slide id="read" title="How a signal finds its subscribers" caption="This is the first run of the effect for the number on the button. The subscription happens while it reads the signal." layout="side" tone="field">
+		<Diagram code={read} title="An effect reads a signal, and the signal records the effect as a subscriber." />
+	</Slide>
+	<Slide id="write" title="What happens after a click" caption="Clicking the counter changes the signal, and the signal schedules the effects that read it." layout="side" tone="field">
+		<Diagram code={write} title="A click changes the signal, which queues the effect, which updates the text." />
+	</Slide>
+	<Slide id="text" title="A click only updates the text" caption="The button is created once. After a click, the runtime does not run the component function again or compare trees." layout="poster" tone="mark" />
+	<Slide id="limits" title="If blocks do not update" caption="Lists update when their data changes, but if blocks do not. The compiled output shows why." layout="side">
+		<CodeSteps code={limits} steps={[
+			{ lines: [2, 3, 4, 5, 6], note: "An if block is compiled to a function that is called at once." },
+			{ lines: [6], note: "The parentheses at the end call it. The runtime only receives the finished paragraph, so it cannot run the check again." },
+			{ lines: [9], note: "A list is passed as a function, so the runtime can run it again whenever todos changes." },
+		]} />
+	</Slide>
+	<Slide id="again" title="The counter, from source to page" layout="side" tone="field">
+		<CodeSteps code={source} steps={[
+			{ lines: [1, 5], note: "The capital letter and the arrow mark a component, which is compiled to a function." },
+			{ lines: [3], note: "The parser finds the end of this JavaScript by tracking brackets. When clicked, it writes to the signal." },
+			{ lines: [4], note: "This child is a function that reads the signal, so it runs again after each click." },
+		]} />
+		<div class="live" role="group" aria-label="The compiled counter" data-funml-counter><p>This is the compiler output, running on the FunML runtime.</p></div>
+	</Slide>
+</Deck>
+
+## Results
+
+The compiler is about 1,000 lines of Haskell. It handles components, attributes, conditionals, list comprehensions and embedded JavaScript, and the output needs only the small FunML runtime.
+
+It has two known limits:
+
+- If blocks are evaluated once and do not update when their data changes.
+- Many syntax errors are reported at the start of the component instead of where they happen, because the outermost parser goes back to the start and drops the original message.
+
+## Source
+
+The [compiler](https://github.com/funcml/fml_transpiler) and the [runtime](https://github.com/funcml/funcml_runtime) are on GitHub under the BSD 3-Clause license.

@@ -1,6 +1,15 @@
-import { createPixelCursor, createPixelCurtain, createReveal, createSmoothScroll, mountImage, mountMark } from "@ds/effects";
+// File by file: the effects index also exports React components, which need a React island on the page in dev.
+import { mountDeck } from "@ds/deck/deck";
+import { mountDiagram } from "@ds/diagram/player";
+import { mountImage } from "@ds/effects/image";
+import { mountMark } from "@ds/effects/mark";
+import { createPixelCursor } from "@ds/effects/pixelCursor";
+import { createPixelCurtain } from "@ds/effects/pixelCurtain";
+import { createReveal } from "@ds/effects/reveal";
+import { createSmoothScroll } from "@ds/effects/smoothScroll";
 import type { TransitionBeforePreparationEvent, TransitionBeforeSwapEvent } from "astro:transitions/client";
 import { mountArticle } from "./article";
+import { mountCounter } from "./counter";
 
 declare global { interface Window { siteReady?: boolean } }
 
@@ -35,6 +44,9 @@ const mount = (delay: number) => {
 		createReveal(main, delay),
 		...[...document.querySelectorAll<HTMLElement>(".res-image")].map((box) => mountImage(box)),
 		mountArticle(scroll),
+		...[...document.querySelectorAll<HTMLElement>("[data-funml-counter]")].map(mountCounter),
+		...[...document.querySelectorAll<HTMLElement>("[data-deck]")].map((deck) => mountDeck(deck, scroll)),
+		...[...document.querySelectorAll<HTMLElement>("[data-diagram][data-controls]")].map(mountDiagram),
 		scroll.destroy,
 	];
 	mountMarks();
