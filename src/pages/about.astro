@@ -1,21 +1,27 @@
 ---
 import { Button } from "@ds/components/Button";
+import { HeroBlast } from "@ds/components/HeroBlast";
+import { NavBar } from "@ds/components/NavBar";
 import { Timeline } from "@ds/components/Timeline";
-import { ResolutionImage } from "@ds/effects/ResolutionImage";
 import experiences from "@/collections/experiences.json";
+import menu from "@/collections/menu.json";
 import technologies from "@/collections/technologies.json";
-import PageHead from "@/components/PageHead.astro";
 import Part from "@/components/Part.astro";
 import { education, languages, siteConfig, stats } from "@/config/site.js";
 import Layout from "@/layouts/Layout.astro";
+
+const photo = {
+	src: "/assets/juan-about.webp", alt: "Juan in a suit, holding three bouquets in front of the Fakultas Ilmu Komputer sign", width: 960, height: 1280,
+	focus: { x: 0.465, y: 0.68, reach: 0.34, zoom: 2, at: { x: 0.72, y: 0.52 } },
+};
 ---
 
-<Layout title="About Me | Juan" description="Learn about Juan's experience, education, and skills in software engineering.">
-	<PageHead title="About Me" />
-	<div class="wrap">
-		<div class="split">
-			<div class="about-id"><ResolutionImage src="/assets/juan.jpg" alt="Juan in a suit, holding three bouquets in front of the Fakultas Ilmu Komputer sign" ratio="3 / 4" eager /></div>
-			<div class="about-text">
+<Layout title="About Me | Juan" description="Learn about Juan's experience, education, and skills in software engineering." ownNav>
+	<section class="hero on-field">
+		<NavBar name={siteConfig.wordmark} sign={siteConfig.sign} items={menu.filter((m) => m.url !== "/")} current={Astro.url.pathname} />
+		<div class="hero-body hero-about">
+			<h1 data-reveal="blocks">About Me</h1>
+			<div>
 				<p class="quote" data-reveal="rise">Software Engineer passionate about building <em>scalable systems</em>, distributed architectures, and <span class="nowrap">AI-powered</span> applications.</p>
 				<p data-reveal="rise">{siteConfig.location}</p>
 				<div class="about-actions">
@@ -23,10 +29,13 @@ import Layout from "@/layouts/Layout.astro";
 					<Button href={siteConfig.github} variant="text">GitHub</Button>
 					<Button href="https://linkedin.com/in/juandk89" variant="text">LinkedIn</Button>
 					<Button href={`mailto:${siteConfig.email}`} variant="text">Email</Button>
+					<HeroBlast photo={photo} client:load />
 				</div>
 			</div>
 		</div>
+	</section>
 
+	<div class="wrap">
 		<Part title="Work Experience"><Timeline items={experiences} /></Part>
 		<Part title="Freelance (Fiverr)">
 			<ul class="big">{stats.map((s) => <li data-reveal="rise"><b>{s.value}</b> {s.name}</li>)}</ul>

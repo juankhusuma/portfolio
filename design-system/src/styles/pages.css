@@ -49,10 +49,10 @@
 
 .split { display: grid; grid-template-columns: 4fr 8fr; gap: 36px var(--gap); }
 .split > h2 { font: var(--t-title)/1.2 var(--font-pixel); }
-.about-text > p { max-width: 36em; font-size: 20px; line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
-.about-text > p + p { margin-top: 1em; }
-.about-text > .quote { max-width: 15em; margin-bottom: 0.9em; font-size: clamp(36px, 5.2vw, 78px); line-height: 1.04; letter-spacing: -0.04em; color: var(--ink); text-wrap: balance; }
-.about-text > .about-role { font-size: var(--t-title); line-height: 1.25; letter-spacing: -0.02em; font-weight: 500; color: var(--ink); }
+.hero-about { grid-template-columns: 1fr; }
+.hero-about h1 { font: 400 clamp(66px, 13vw, 204px)/0.9 var(--font-pixel); letter-spacing: -0.03em; margin-left: -0.05em; }
+.hero-about p { font-size: 20px; line-height: 1.55; }
+.hero-about .quote { max-width: 15em; margin-bottom: 0.6em; font-size: clamp(33px, 4vw, 60px); line-height: 1.04; letter-spacing: -0.04em; text-wrap: balance; }
 .big { font-size: clamp(33px, 4.4vw, 66px); line-height: 1.12; letter-spacing: -0.04em; font-weight: 500; }
 .big b { font: inherit; font-family: var(--font-pixel); font-weight: 400; letter-spacing: -0.03em; }
 .facts > li, .facts > div { display: grid; grid-template-columns: 1fr 2fr; gap: 6px var(--gap); padding: 18px 0; border-top: 1px solid var(--line); }
@@ -77,13 +77,13 @@
 @media (max-width: 960px) {
 	.hero { min-height: 0; }
 	.hero-body { grid-template-columns: 1fr; gap: 30px; }
+	/* Leaves the face in view between the title and the text. */
+	.hero:has(.hero-about) { min-height: max(100svh, 810px); }
 	.title, .page-head { grid-template-columns: 1fr; }
 	.split { grid-template-columns: 1fr; }
-	.about-id .res-image { max-width: 420px; }
 }
 @media (max-width: 640px) {
 	.facts > li, .facts > div, .awards { grid-template-columns: 1fr; }
 	.works > :nth-child(n) { grid-column: 1 / -1; margin-top: 0; }
-		.about-text > .quote { text-indent: 0; }
-	.title p, .page-head p, .about-text > p { font-size: 18px; }
+	.title p, .page-head p, .hero-about p:not(.quote) { font-size: 18px; }
 }

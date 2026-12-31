@@ -6,15 +6,17 @@ export interface PortraitFocus {
 	y: number;
 	/** Distance from the center to where the photo starts to break up, as a fraction of the photo's width. */
 	reach: number;
+	/** Height of the photo against the area. */
+	zoom?: number;
+	/** Where the face sits in the area, as fractions of its size. A narrow screen keeps it in the middle. */
+	at?: { x: number; y: number };
 }
 
 const FPS = 12;
 const INTRO = 1.6;
 /** Share of the accent in each tone, dark to light. Stops well short of full: text sits on top and has to stay readable. */
 const TONES = [0, 0.045, 0.09, 0.14, 0.2, 0.26, 0.32, 0.38];
-/** Height of the photo against the area, and where the face sits in it. */
-const ZOOM = 1.25;
-const FACE_Y = 0.42;
+const NARROW = 960;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -39,6 +41,7 @@ const noise = (x: number, y: number, t: number) => {
 export function mountPortrait(canvas: HTMLCanvasElement, img: HTMLImageElement, focus: PortraitFocus) {
 	const ctx = canvas.getContext("2d")!;
 	const still = reducedMotion();
+	const at = focus.at ?? { x: 0.5, y: 0.42 };
 	let cell = 5;
 	let cols = 0;
 	let rows = 0;
@@ -58,11 +61,11 @@ export function mountPortrait(canvas: HTMLCanvasElement, img: HTMLImageElement, 
 		cell = w < 600 ? 4 : 5;
 		cols = canvas.width = Math.ceil(w / cell / 2) * 2;
 		rows = canvas.height = Math.ceil(h / cell / 2) * 2;
-		const scale = (rows * ZOOM) / img.naturalHeight;
+		const scale = (rows * (focus.zoom ?? 1.25)) / img.naturalHeight;
 		const dw = img.naturalWidth * scale;
 		const dh = img.naturalHeight * scale;
-		const left = Math.round(cols / 2 - dw * focus.x);
-		const top = Math.round(rows * FACE_Y - dh * focus.y);
+		const left = Math.round(cols * (w > NARROW ? at.x : 0.5) - dw * focus.x);
+		const top = Math.round(rows * at.y - dh * focus.y);
 		ctx.imageSmoothingQuality = "high";
 		ctx.drawImage(img, left, top, dw, dh);
 		const { data } = ctx.getImageData(0, 0, cols, rows);
@@ -95,13 +98,13 @@ export function mountPortrait(canvas: HTMLCanvasElement, img: HTMLImageElement, 
 		data.fill(0);
 		for (let by = 0; by < rows; by += 2) {
 			for (let bx = 0; bx < cols; bx += 2) {
-				const at = by * cols + bx;
+				const block = by * cols + bx;
 				const n = noise((bx * cell) / 84, (by * cell) / 84, time * 0.22) * 0.36 + noise((bx * cell) / 30 + 40, (by * cell) / 30, time * 0.3) * 0.38 + hash(bx, by) * 0.26;
-				const margin = presence[at] * shown - n;
+				const margin = presence[block] * shown - n;
 				if (margin <= 0) continue;
 				// Close to a gap the four cells of a block share one tone, so the photo coarsens before it goes.
 				const coarse = margin < 0.35;
-				const mean = (light[at] + light[at + 1] + light[at + cols] + light[at + cols + 1]) / 4;
+				const mean = (light[block] + light[block + 1] + light[block + cols] + light[block + cols + 1]) / 4;
 				for (let k = 0; k < 4; k++) {
 					const x = bx + (k & 1);
 					const y = by + (k >> 1);

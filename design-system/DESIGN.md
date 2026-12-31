@@ -11,7 +11,7 @@ Dial: ENERGY 3 / RHYTHM 3 / MOTION 2
 | --- | --- | --- |
 | Wordmark | The name set in Geist, coarse blocks on the left resolving to smooth curves on the right | It is the idea in one glance, and it works with any name. |
 | Navigation sign | `{ j }`, the sign from the favicon, as plain text in Geist Pixel | The full name is already across the hero and footer; the small spot needs a small mark. |
-| Hero portrait | One-tone photo in ink to dim tomato behind all the text, dithered in small pixels. Slow noise opens and closes blocks around it. It stays still while the text scrolls over it | A person behind the name, quiet enough that the words lead and stay readable. |
+| Hero portrait | One-tone photo in ink to dim tomato behind all the text, dithered in small pixels. Slow noise opens and closes blocks around it. It stays still while the text scrolls over it. The About page opens the same way, with the portrait on the right | A person behind the name, quiet enough that the words lead and stay readable. |
 | Type | Geist Pixel and Geist, nothing else | One family in two resolutions, so a word can change from one to the other. |
 | Links and titles | Pixel at rest, smooth on hover, focus or when current | Attention sharpens. |
 | Images | Load as a mosaic and resolve when they enter the screen | Attention sharpens. |
